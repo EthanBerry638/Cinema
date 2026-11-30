@@ -4,5 +4,5 @@ namespace cinema.Repositories;
 
 public interface ITripRepository
 {
-    Task<List<TripSummary>> MyTrips(Guid userId, int limit, CancellationToken ct);
+    Task<List<TripSummary>> MyTrips(Guid userId, int limit, DateTime? after, CancellationToken ct);
 }
