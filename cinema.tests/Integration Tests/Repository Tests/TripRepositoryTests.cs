@@ -126,4 +126,29 @@ public class TripRepositoryTests(PostgresFixture fixture)
         
         Assert.Equal([trip1.Id, trip2.Id], result.Select(t => t.Id));
     }
+    
+    [Fact]
+    public async Task MyTrips_ShouldReturnNextPage_WhenCursorIsGiven()
+    {
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip1 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var trip2 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-2));
+        var trip3 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-3));
+        var trip4 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-4));
+        var trip5 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-5));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [trip1, trip2, trip3, trip4, trip5]);
+        
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+        
+        var firstPage = await repository.MyTrips(user.Id, 2, TestContext.Current.CancellationToken);
+        var secondPage = await repository.MyTrips(user.Id, 2, TestContext.Current.CancellationToken);
+        
+        Assert.Equal([trip1.Id, trip2.Id], firstPage.Select(t => t.Id));
+        Assert.Equal([trip3.Id, trip4.Id], secondPage.Select(t => t.Id));
+    }
 }
