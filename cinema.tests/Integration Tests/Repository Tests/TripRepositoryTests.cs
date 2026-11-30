@@ -151,4 +151,31 @@ public class TripRepositoryTests(PostgresFixture fixture)
         Assert.Equal([trip1.Id, trip2.Id], firstPage.Select(t => t.Id));
         Assert.Equal([trip3.Id, trip4.Id], secondPage.Select(t => t.Id));
     }
+    
+    [Fact]
+    public async Task MyTrips_ShouldNotSkipTrips_WhenPageBoundaryHasSameWatchedAt()
+    {
+        var watchedAt = DateTime.UtcNow.AddDays(-1);
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var yesterdaysTrip1 = TestData.NewTrip(user.Id, movie.Id, watchedAt,
+            createdAt: DateTime.UtcNow);
+        var yesterdaysTrip2 = TestData.NewTrip(user.Id, movie.Id, watchedAt,
+            createdAt: DateTime.UtcNow.AddDays(-1));
+        var yesterdaysTrip3 = TestData.NewTrip(user.Id, movie.Id, watchedAt,
+            createdAt: DateTime.UtcNow.AddDays(-3));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [yesterdaysTrip3, yesterdaysTrip1, yesterdaysTrip2]);
+        
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+        
+        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        var secondPage = await repository.MyTrips(user.Id, 2, firstPage.Last().WatchedAt, TestContext.Current.CancellationToken);
+        
+        Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id], firstPage.Select(t => t.Id));
+        Assert.Equal([yesterdaysTrip3.Id], secondPage.Select(t => t.Id));
+    }
 }
