@@ -148,7 +148,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         
         var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
         var last = firstPage.Last();
-        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt), TestContext.Current.CancellationToken);
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
         
         Assert.Equal([trip1.Id, trip2.Id], firstPage.Select(t => t.Id));
         Assert.Equal([trip3.Id, trip4.Id], secondPage.Select(t => t.Id));
@@ -176,7 +176,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         
         var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
         var last = firstPage.Last();
-        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt), TestContext.Current.CancellationToken);
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
         
         Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id], firstPage.Select(t => t.Id));
         Assert.Equal([yesterdaysTrip3.Id], secondPage.Select(t => t.Id));
@@ -205,7 +205,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         
         var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
         var last = firstPage.Last();
-        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt), TestContext.Current.CancellationToken);
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
         
         Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id], firstPage.Select(t => t.Id));
         Assert.Equal([yesterdaysTrip3.Id], secondPage.Select(t => t.Id));

@@ -20,11 +20,14 @@ public class TripRepository (CinemaDbContext db) : ITripRepository
         if (after is not null)
             query = query.Where(tm =>
                 tm.t.WatchedAt < after.WatchedAt ||
-                (tm.t.WatchedAt == after.WatchedAt && tm.t.CreatedAt < after.CreatedAt));
+                (tm.t.WatchedAt == after.WatchedAt && tm.t.CreatedAt < after.CreatedAt) ||
+                tm.t.WatchedAt == after.WatchedAt && tm.t.CreatedAt == after.CreatedAt && 
+                tm.t.Id.CompareTo(after.TripId) < 0);
         
         return await query
             .OrderByDescending(tm => tm.t.WatchedAt)
             .ThenByDescending(tm => tm.t.CreatedAt)
+            .ThenByDescending(tm => tm.t.Id)
             .Take(limit)
             .Select(tm => new TripSummary(
                 tm.t.Id,

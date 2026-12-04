@@ -2,4 +2,5 @@
 
 public record TripCursor(
     DateTime WatchedAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    Guid TripId);
