@@ -8,7 +8,7 @@ public class TripRepository (CinemaDbContext db) : ITripRepository
 {
     private readonly CinemaDbContext _db = db;
     
-    public async Task<List<TripSummary>> MyTrips(Guid userId, int limit, DateTime? after, CancellationToken ct)
+    public async Task<List<TripSummary>> MyTrips(Guid userId, int limit, DateTime? afterWatchedAt, DateTime? afterCreatedAt, CancellationToken ct)
     {
         var query = _db.Trips
             .Where(t => t.UserId == userId)
@@ -17,8 +17,10 @@ public class TripRepository (CinemaDbContext db) : ITripRepository
                 m => m.Id,
                 (t, m) => new { t, m });
         
-        if (after is not null)
-            query = query.Where(tm => tm.t.WatchedAt < after);
+        if (afterWatchedAt is not null && afterCreatedAt is not null)
+            query = query.Where(tm =>
+                tm.t.WatchedAt < afterWatchedAt ||
+                (tm.t.WatchedAt == afterWatchedAt && tm.t.CreatedAt < afterCreatedAt));
         
         return await query
             .OrderByDescending(tm => tm.t.WatchedAt)
@@ -33,7 +35,8 @@ public class TripRepository (CinemaDbContext db) : ITripRepository
                 tm.t.CinemaName,
                 tm.t.Format,
                 tm.t.PricePaid,
-                tm.t.Notes))
+                tm.t.Notes,
+                tm.t.CreatedAt))
             .ToListAsync(cancellationToken: ct);
     }
 }
