@@ -12,13 +12,16 @@ public class TripService (ITripRepository tripRepository, IOptions<TmdbSettings>
     
     public async Task<PagedResponse<TripSummaryResponse>> MyTrips(Guid userId, int limit, CancellationToken ct = default)
     {
-        var trips = await _tripRepository.MyTrips(userId, limit, null, ct);
+        var trips = await _tripRepository.MyTrips(userId, limit + 1, null, ct);
+        
+        var hasMore = trips.Count > limit;
 
-        var items = trips.Select(t => new TripSummaryResponse(
-            t.Id, t.MovieId, t.Title, BuildPosterUrl(t.PosterPath), t.WatchedAt, t.CinemaName,
-            t.Format, t.PricePaid, t.Notes)).ToList();
+        var items = trips.Take(limit)
+            .Select(t => new TripSummaryResponse(t.Id, t.MovieId, t.Title, 
+                BuildPosterUrl(t.PosterPath), t.WatchedAt, t.CinemaName, t.Format, t.PricePaid, t.Notes))
+            .ToList();
 
-        return new PagedResponse<TripSummaryResponse>(items, false);
+        return new PagedResponse<TripSummaryResponse>(items, hasMore);
     }
 
     private string? BuildPosterUrl(string? posterPath) =>
