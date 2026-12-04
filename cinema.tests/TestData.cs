@@ -16,9 +16,9 @@ public static class TestData
     };
 
     public static Trip NewTrip(Guid userId, Guid movieId, 
-        DateTime watchedAt, Format format = Format.Standard, DateTime? createdAt = null) => new()
+        DateTime watchedAt, Format format = Format.Standard, DateTime? createdAt = null, Guid? id = null) => new()
     {
-        Id = Guid.NewGuid(), UserId = userId, MovieId = movieId,
+        Id = id ?? Guid.NewGuid(), UserId = userId, MovieId = movieId,
         CinemaName = $"Cinema {Guid.NewGuid():N}", Format = format, WatchedAt = watchedAt,
         CreatedAt = createdAt ?? DateTime.UtcNow
     };
