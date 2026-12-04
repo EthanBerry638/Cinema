@@ -28,26 +28,28 @@ public class TripServiceTests
         var ct = cts.Token;
         var userId = Guid.NewGuid();
         var watchedAt = new DateTime(2026, 11, 1, 19, 30, 0, DateTimeKind.Utc);
-        var firstTripId = Guid.NewGuid();
-        var firstMovieId = Guid.NewGuid();
-        var secondTripId = Guid.NewGuid();
-        var secondMovieId = Guid.NewGuid();
-        var tripSummaries = new List<TripSummary>
-        {
-            new(firstTripId, firstMovieId, "Dune: Part Two", "/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
-                watchedAt, "Odeon Leicester Square", Format.Dolby, 18.50m, "Front row, great sound", watchedAt),
-            new(secondTripId, secondMovieId, "Oppenheimer", "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
-                watchedAt.AddDays(-14), "BFI IMAX", Format.Imax, 22.00m, null, watchedAt.AddDays(-14))
-        };
-        _mockRepo.Setup(m => m.MyTrips(userId, 0, null, It.IsAny<CancellationToken>())).ReturnsAsync(tripSummaries);
+        var first = TestData.NewTripSummary(
+            title: "Dune: Part Two",
+            posterPath: "/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
+            watchedAt: watchedAt,
+            cinemaName: "Odeon Leicester Square",
+            format: Format.Dolby,
+            pricePaid: 18.50m,
+            notes: "Front row, great sound");
+        var second = TestData.NewTripSummary(
+            title: "Oppenheimer",
+            posterPath: "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
+            watchedAt: watchedAt.AddDays(-14),
+            cinemaName: "BFI IMAX",
+            format: Format.Imax,
+            pricePaid: 22.00m);
+        _mockRepo.Setup(m => m.MyTrips(userId, 0, null, It.IsAny<CancellationToken>())).ReturnsAsync([first, second]);
         var expected = new List<TripSummaryResponse>
         {
-            new(firstTripId, firstMovieId, "Dune: Part Two",
-                $"{PosterBaseUrl}/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
-                watchedAt, "Odeon Leicester Square", Format.Dolby, 18.50m, "Front row, great sound"),
-            new(secondTripId, secondMovieId, "Oppenheimer",
-                $"{PosterBaseUrl}/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
-                watchedAt.AddDays(-14), "BFI IMAX", Format.Imax, 22.00m, null)
+            new(first.Id, first.MovieId, first.Title, $"{PosterBaseUrl}{first.PosterPath}",
+                first.WatchedAt, first.CinemaName, first.Format, first.PricePaid, first.Notes),
+            new(second.Id, second.MovieId, second.Title, $"{PosterBaseUrl}{second.PosterPath}",
+                second.WatchedAt, second.CinemaName, second.Format, second.PricePaid, second.Notes)
         };
         
         var result = await _tripService.MyTrips(userId, ct);
@@ -62,9 +64,7 @@ public class TripServiceTests
         using var cts = new CancellationTokenSource();
         var ct = cts.Token;
         var userId = Guid.NewGuid();
-        var trip = new TripSummary(Guid.NewGuid(), Guid.NewGuid(), "Obscure Indie Film", null,
-            new DateTime(2026, 10, 5, 20, 0, 0, DateTimeKind.Utc), "Prince Charles Cinema",
-            Format.Dolby, null, null, new DateTime(2026, 10, 5, 20, 0, 0, DateTimeKind.Utc));
+        var trip = TestData.NewTripSummary(posterPath: null);
         _mockRepo.Setup(m => m.MyTrips(userId, 0, null, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
 
         var result = await _tripService.MyTrips(userId, ct);

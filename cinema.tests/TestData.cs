@@ -1,4 +1,5 @@
-﻿using cinema.Models;
+﻿using cinema.DTOs;
+using cinema.Models;
 
 namespace cinema.tests;
 
@@ -22,4 +23,19 @@ public static class TestData
         CinemaName = $"Cinema {Guid.NewGuid():N}", Format = format, WatchedAt = watchedAt,
         CreatedAt = createdAt ?? DateTime.UtcNow
     };
+
+    public static TripSummary NewTripSummary(string title = "Test Movie",
+        string? posterPath = "/poster.jpg", DateTime? watchedAt = null, string cinemaName = "Test Cinema",
+        Format format = Format.Standard, decimal? pricePaid = null, string? notes = null,
+        DateTime? createdAt = null, Guid? id = null, Guid? movieId = null) => new(
+        id ?? Guid.NewGuid(),
+        movieId ?? Guid.NewGuid(),
+        title,
+        posterPath,
+        watchedAt ?? DateTime.UtcNow,
+        cinemaName,
+        format,
+        pricePaid,
+        notes,
+        createdAt ?? DateTime.UtcNow);
 }
