@@ -1,5 +1,5 @@
 ﻿namespace cinema.DTOs;
 
 public record TripCursor(
-    DateTime CreatedAt,
-    DateTime WatchedAt);
+    DateTime WatchedAt,
+    DateTime CreatedAt);
