@@ -85,6 +85,27 @@ public class TripServiceTests
         var result = await _tripService.MyTrips(userId, 1, ct);
 
         Assert.Empty(result.Items);
-        _mockRepo.Verify(m => m.MyTrips(userId, 0, null, ct), Times.Once);
+        _mockRepo.Verify(m => m.MyTrips(userId, 1, null, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldReturnHasMore_WhenMoreTripsExist()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var limit = 5;
+        var expected = new List<TripSummary>();
+        for (int i = 1; i <= limit + 1; i++)
+            expected.Add(TestData.NewTripSummary(posterPath: null));
+        _mockRepo.Setup(m => m.MyTrips(userId, limit + 1, null, It.IsAny<CancellationToken>())).ReturnsAsync(expected);
+
+        var result = await _tripService.MyTrips(userId, limit, ct);
+        
+        Assert.Equal(
+            expected.Take(limit).Select(t => t.Id),
+            result.Items.Select(t => t.Id));
+        Assert.True(result.HasMore);
+        _mockRepo.Verify(m => m.MyTrips(userId, limit + 1, null, ct), Times.Once);
     }
 }
