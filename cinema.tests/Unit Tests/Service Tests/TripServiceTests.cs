@@ -43,7 +43,7 @@ public class TripServiceTests
             cinemaName: "BFI IMAX",
             format: Format.Imax,
             pricePaid: 22.00m);
-        _mockRepo.Setup(m => m.MyTrips(userId, 0, null, It.IsAny<CancellationToken>())).ReturnsAsync([first, second]);
+        _mockRepo.Setup(m => m.MyTrips(userId, 2, null, It.IsAny<CancellationToken>())).ReturnsAsync([first, second]);
         var expected = new List<TripSummaryResponse>
         {
             new(first.Id, first.MovieId, first.Title, $"{PosterBaseUrl}{first.PosterPath}",
@@ -52,10 +52,10 @@ public class TripServiceTests
                 second.WatchedAt, second.CinemaName, second.Format, second.PricePaid, second.Notes)
         };
         
-        var result = await _tripService.MyTrips(userId, ct);
+        var result = await _tripService.MyTrips(userId, 2, ct);
         
         Assert.Equal(expected, result.Items);
-        _mockRepo.Verify(m => m.MyTrips(userId, 0, null, ct), Times.Once);
+        _mockRepo.Verify(m => m.MyTrips(userId, 2, null, ct), Times.Once);
     }
 
     [Fact]
@@ -65,13 +65,13 @@ public class TripServiceTests
         var ct = cts.Token;
         var userId = Guid.NewGuid();
         var trip = TestData.NewTripSummary(posterPath: null);
-        _mockRepo.Setup(m => m.MyTrips(userId, 0, null, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
+        _mockRepo.Setup(m => m.MyTrips(userId, 1, null, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
 
-        var result = await _tripService.MyTrips(userId, ct);
+        var result = await _tripService.MyTrips(userId, 1, ct);
 
         var single = Assert.Single(result.Items);
         Assert.Null(single.PosterUrl);
-        _mockRepo.Verify(m => m.MyTrips(userId, 0, null, ct), Times.Once);
+        _mockRepo.Verify(m => m.MyTrips(userId, 1, null, ct), Times.Once);
     }
 
     [Fact]
@@ -80,9 +80,9 @@ public class TripServiceTests
         using var cts = new CancellationTokenSource();
         var ct = cts.Token;
         var userId = Guid.NewGuid();
-        _mockRepo.Setup(m => m.MyTrips(userId, 0, null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _mockRepo.Setup(m => m.MyTrips(userId, 1, null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
-        var result = await _tripService.MyTrips(userId, ct);
+        var result = await _tripService.MyTrips(userId, 1, ct);
 
         Assert.Empty(result.Items);
         _mockRepo.Verify(m => m.MyTrips(userId, 0, null, ct), Times.Once);

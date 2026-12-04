@@ -25,7 +25,7 @@ public class TripController (TripService tripService) : ControllerBase
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Challenge();
 
-        var trips = await _tripService.MyTrips(userId, ct);
+        var trips = await _tripService.MyTrips(userId, 0, ct);
         
         return Ok(trips);
     }
