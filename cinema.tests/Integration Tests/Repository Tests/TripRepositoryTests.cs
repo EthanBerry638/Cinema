@@ -25,7 +25,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
 
-        var result = await repository.MyTrips(user.Id, 3, null, TestContext.Current.CancellationToken);
+        var result = await repository.MyTrips(user.Id, 3, null, null, TestContext.Current.CancellationToken);
 
         Assert.Equal([newerTrip.Id, olderTrip.Id], result.Select(t => t.Id));
 
@@ -63,7 +63,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
 
-        var result = await repository.MyTrips(user.Id, 1, null, TestContext.Current.CancellationToken);
+        var result = await repository.MyTrips(user.Id, 1, null, null, TestContext.Current.CancellationToken);
 
         Assert.Empty(result);
     }
@@ -76,7 +76,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         var repository = new TripRepository(db);
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => repository.MyTrips(Guid.NewGuid(), 1, null, ct));
+            () => repository.MyTrips(Guid.NewGuid(), 1, null, null, ct));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
         
-        var result = await repository.MyTrips(user.Id, 3, null, TestContext.Current.CancellationToken);
+        var result = await repository.MyTrips(user.Id, 3, null, null, TestContext.Current.CancellationToken);
         
         Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id, yesterdaysTrip3.Id], result.Select(t => t.Id));
     }
@@ -122,7 +122,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
         
-        var result = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        var result = await repository.MyTrips(user.Id, 2, null, null, TestContext.Current.CancellationToken);
         
         Assert.Equal([trip1.Id, trip2.Id], result.Select(t => t.Id));
     }
@@ -145,8 +145,8 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
         
-        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
-        var secondPage = await repository.MyTrips(user.Id, 2, firstPage.Last().WatchedAt, TestContext.Current.CancellationToken);
+        var firstPage = await repository.MyTrips(user.Id, 2, null, null, TestContext.Current.CancellationToken);
+        var secondPage = await repository.MyTrips(user.Id, 2, firstPage.Last().WatchedAt, firstPage.Last().CreatedAt, TestContext.Current.CancellationToken);
         
         Assert.Equal([trip1.Id, trip2.Id], firstPage.Select(t => t.Id));
         Assert.Equal([trip3.Id, trip4.Id], secondPage.Select(t => t.Id));
@@ -172,8 +172,8 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
         
-        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
-        var secondPage = await repository.MyTrips(user.Id, 2, firstPage.Last().WatchedAt, TestContext.Current.CancellationToken);
+        var firstPage = await repository.MyTrips(user.Id, 2, null, null, TestContext.Current.CancellationToken);
+        var secondPage = await repository.MyTrips(user.Id, 2, firstPage.Last().WatchedAt, firstPage.Last().CreatedAt, TestContext.Current.CancellationToken);
         
         Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id], firstPage.Select(t => t.Id));
         Assert.Equal([yesterdaysTrip3.Id], secondPage.Select(t => t.Id));
