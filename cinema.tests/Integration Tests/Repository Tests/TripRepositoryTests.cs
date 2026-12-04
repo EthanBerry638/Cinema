@@ -210,4 +210,26 @@ public class TripRepositoryTests(PostgresFixture fixture)
         Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id], firstPage.Select(t => t.Id));
         Assert.Equal([yesterdaysTrip3.Id], secondPage.Select(t => t.Id));
     }
+
+    [Fact]
+    public async Task MyTrips_ShouldReturnEmpty_WhenCursorIsAtLastTrip()
+    {
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip1 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var trip2 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-2));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [trip1, trip2]);
+
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        var last = firstPage.Last();
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
+
+        Assert.Empty(secondPage);
+    }
 }
