@@ -11,4 +11,5 @@ public record TripSummary(
     string CinemaName,
     Format Format,
     decimal? PricePaid,
-    string? Notes);
+    string? Notes,
+    DateTime CreatedAt);
