@@ -10,13 +10,15 @@ public class TripService (ITripRepository tripRepository, IOptions<TmdbSettings>
     private readonly ITripRepository _tripRepository = tripRepository;
     private readonly string _posterBaseUrl = tmdbSettings.Value.PosterBaseUrl;
     
-    public async Task<List<TripSummaryResponse>> MyTrips(Guid userId, CancellationToken ct = default)
+    public async Task<PagedResponse<TripSummaryResponse>> MyTrips(Guid userId, CancellationToken ct = default)
     {
         var trips = await _tripRepository.MyTrips(userId, 0, null, ct);
 
-        return trips.Select(t => new TripSummaryResponse(
+        var items = trips.Select(t => new TripSummaryResponse(
             t.Id, t.MovieId, t.Title, BuildPosterUrl(t.PosterPath), t.WatchedAt, t.CinemaName,
             t.Format, t.PricePaid, t.Notes)).ToList();
+
+        return new PagedResponse<TripSummaryResponse>(items, false);
     }
 
     private string? BuildPosterUrl(string? posterPath) =>

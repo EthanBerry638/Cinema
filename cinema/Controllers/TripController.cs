@@ -20,7 +20,7 @@ public class TripController (TripService tripService) : ControllerBase
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [EnableRateLimiting(TripRateLimitSettings.PolicyName)]
     [HttpGet("/api/me/trips")]
-    public async Task<ActionResult<List<TripSummaryResponse>>> MyTrips(CancellationToken ct = default)
+    public async Task<ActionResult<PagedResponse<TripSummaryResponse>>> MyTrips(CancellationToken ct = default)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Challenge();

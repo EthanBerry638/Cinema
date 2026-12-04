@@ -54,7 +54,7 @@ public class TripServiceTests
         
         var result = await _tripService.MyTrips(userId, ct);
         
-        Assert.Equal(expected, result);
+        Assert.Equal(expected, result.Items);
         _mockRepo.Verify(m => m.MyTrips(userId, 0, null, ct), Times.Once);
     }
 
@@ -69,7 +69,7 @@ public class TripServiceTests
 
         var result = await _tripService.MyTrips(userId, ct);
 
-        var single = Assert.Single(result);
+        var single = Assert.Single(result.Items);
         Assert.Null(single.PosterUrl);
         _mockRepo.Verify(m => m.MyTrips(userId, 0, null, ct), Times.Once);
     }
@@ -84,7 +84,7 @@ public class TripServiceTests
 
         var result = await _tripService.MyTrips(userId, ct);
 
-        Assert.Empty(result);
+        Assert.Empty(result.Items);
         _mockRepo.Verify(m => m.MyTrips(userId, 0, null, ct), Times.Once);
     }
 }
