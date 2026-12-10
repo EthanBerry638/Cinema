@@ -62,4 +62,34 @@ public class CursorCodecTests
         Assert.False(success);
         Assert.Null(decoded);
     }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"WatchedAt":"2026-11-01T19:30:00Z","CreatedAt":"2026-11-02T10:15:30Z"}""")]
+    [InlineData("""{"CreatedAt":"2026-11-02T10:15:30Z","TripId":"11111111-1111-1111-1111-111111111111"}""")]
+    [InlineData("""{"WatchedAt":"2026-11-01T19:30:00Z","TripId":"11111111-1111-1111-1111-111111111111"}""")]
+    public void TryDecodeTrip_ShouldReturnFalse_WhenRequiredFieldsAreMissingOrDefault(string json)
+    {
+        var raw = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(json));
+
+        var success = CursorCodec.TryDecodeTrip(raw, out var decoded);
+
+        Assert.False(success);
+        Assert.Null(decoded);
+    }
+
+    [Theory]
+    [InlineData("""{"WatchedAt":"2026-11-01T19:30:00","CreatedAt":"2026-11-02T10:15:30Z","TripId":"11111111-1111-1111-1111-111111111111"}""")]
+    [InlineData("""{"WatchedAt":"2026-11-01T19:30:00Z","CreatedAt":"2026-11-02T10:15:30","TripId":"11111111-1111-1111-1111-111111111111"}""")]
+    [InlineData("""{"WatchedAt":"2026-11-01T19:30:00+02:00","CreatedAt":"2026-11-02T10:15:30Z","TripId":"11111111-1111-1111-1111-111111111111"}""")]
+    public void TryDecodeTrip_ShouldReturnFalse_WhenTimestampsAreNotUtc(string json)
+    {
+        var raw = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(json));
+
+        var success = CursorCodec.TryDecodeTrip(raw, out var decoded);
+
+        Assert.False(success);
+        Assert.Null(decoded);
+    }
 }
