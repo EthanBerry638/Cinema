@@ -48,4 +48,18 @@ public class CursorCodecTests
         Assert.False(success);
         Assert.Null(decoded);
     }
+    
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{bad json")]
+    [InlineData("[]")]
+    public void TryDecodeTrip_ShouldReturnFalse_WhenPayloadIsInvalidJson(string json)
+    {
+        var raw = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(json));
+
+        var success = CursorCodec.TryDecodeTrip(raw, out var decoded);
+
+        Assert.False(success);
+        Assert.Null(decoded);
+    }
 }
