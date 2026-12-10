@@ -21,16 +21,24 @@ public static class CursorCodec
         if (string.IsNullOrWhiteSpace(raw))
             return false;
 
+        TripCursor? decoded;
+        
         try
         {
             var rawBytes = Base64Url.DecodeFromChars(raw);
-            cursor = JsonSerializer.Deserialize<TripCursor>(rawBytes);
+            decoded = JsonSerializer.Deserialize<TripCursor>(rawBytes);
         }
         catch (Exception ex) when (ex is FormatException or JsonException)
         {
             return false;
         }
+
+        if (decoded is null) return false;
         
-        return cursor != null;
+        if (decoded.TripId == Guid.Empty || decoded.CreatedAt.Kind is not DateTimeKind.Utc
+            || decoded.WatchedAt.Kind is not DateTimeKind.Utc) return false;
+        
+        cursor = decoded;
+        return true;
     }
 }
