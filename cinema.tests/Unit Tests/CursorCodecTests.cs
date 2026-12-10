@@ -31,9 +31,9 @@ public class CursorCodecTests
     [InlineData(" ")]
     public void TryDecodeTrip_ReturnsFalse_WhenCursorIsNotValid(string? raw)
     {
-        var result = CursorCodec.TryDecodeTrip(raw, out var decoded);
+        var success = CursorCodec.TryDecodeTrip(raw, out var decoded);
         
-        Assert.False(result);
+        Assert.False(success);
         Assert.Null(decoded);
     }
     
