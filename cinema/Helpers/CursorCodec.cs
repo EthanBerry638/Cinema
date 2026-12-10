@@ -16,6 +16,11 @@ public static class CursorCodec
 
     public static bool TryDecodeTrip(string? raw, [NotNullWhen(true)] out TripCursor? cursor)
     {
+        cursor = null;
+
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+
         var rawBytes = Base64Url.DecodeFromChars(raw);
         
         cursor = JsonSerializer.Deserialize<TripCursor>(rawBytes);
