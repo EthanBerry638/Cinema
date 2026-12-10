@@ -22,4 +22,16 @@ public class CursorCodecTests
         Assert.Equal(DateTimeKind.Utc, decoded.WatchedAt.Kind);
         Assert.Equal(DateTimeKind.Utc, decoded.CreatedAt.Kind);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void TryDecodeTrip_ReturnsFalse_WhenCursorIsNotValid(string? raw)
+    {
+        var result = CursorCodec.TryDecodeTrip(raw, out var decoded);
+        
+        Assert.False(result);
+        Assert.Null(decoded);
+    }
 }
