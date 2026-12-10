@@ -34,4 +34,18 @@ public class CursorCodecTests
         Assert.False(result);
         Assert.Null(decoded);
     }
+    
+    [Theory]
+    [InlineData("not!valid@base64")] 
+    [InlineData("abc+def/")]         
+    [InlineData("YWJj=")]            
+    [InlineData("a")]              
+    [InlineData("ab cd")]       
+    public void TryDecodeTrip_ShouldReturnFalse_WhenRawIsInvalidBase64Url(string raw)
+    {
+        var success = CursorCodec.TryDecodeTrip(raw, out var decoded);
+
+        Assert.False(success);
+        Assert.Null(decoded);
+    }
 }
