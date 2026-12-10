@@ -1,0 +1,25 @@
+using cinema.DTOs;
+using cinema.Helpers;
+
+namespace cinema.tests.Unit_Tests;
+
+public class CursorCodecTests
+{
+    [Fact]
+    public void EncodeTripAndTryDecodeTrip_ShouldRoundTripCursor_WhenCursorIsValid()
+    {
+        var cursor = new TripCursor(
+            WatchedAt: new DateTime(2026, 11, 1, 19, 30, 0, 123, 456, DateTimeKind.Utc),
+            CreatedAt: new DateTime(2026, 11, 2, 10, 15, 30, 789, 123, DateTimeKind.Utc),
+            TripId: Guid.NewGuid());
+
+        var encoded = CursorCodec.EncodeTrip(cursor);
+        var success = CursorCodec.TryDecodeTrip(encoded, out var decoded);
+
+        Assert.True(success);
+        Assert.NotNull(decoded);
+        Assert.Equal(cursor, decoded);
+        Assert.Equal(DateTimeKind.Utc, decoded.WatchedAt.Kind);
+        Assert.Equal(DateTimeKind.Utc, decoded.CreatedAt.Kind);
+    }
+}
