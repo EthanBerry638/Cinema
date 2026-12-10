@@ -21,9 +21,15 @@ public static class CursorCodec
         if (string.IsNullOrWhiteSpace(raw))
             return false;
 
-        var rawBytes = Base64Url.DecodeFromChars(raw);
-        
-        cursor = JsonSerializer.Deserialize<TripCursor>(rawBytes);
+        try
+        {
+            var rawBytes = Base64Url.DecodeFromChars(raw);
+            cursor = JsonSerializer.Deserialize<TripCursor>(rawBytes);
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException)
+        {
+            return false;
+        }
         
         return cursor != null;
     }
