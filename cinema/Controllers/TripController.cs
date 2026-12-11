@@ -16,6 +16,7 @@ public class TripController (TripService tripService) : ControllerBase
     private readonly TripService _tripService = tripService;
     
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [EnableRateLimiting(TripRateLimitSettings.PolicyName)]
