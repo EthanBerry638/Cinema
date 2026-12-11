@@ -53,7 +53,7 @@ public class TripServiceTests
                 second.WatchedAt, second.CinemaName, second.Format, second.PricePaid, second.Notes)
         };
         
-        var result = await _tripService.MyTrips(userId, 2, ct);
+        var result = await _tripService.MyTrips(userId, 2, null, ct);
         
         Assert.Equal(expected, result.Items);
         _mockRepo.Verify(m => m.MyTrips(userId, 3, null, ct), Times.Once);
@@ -68,7 +68,7 @@ public class TripServiceTests
         var trip = TestData.NewTripSummary(posterPath: null);
         _mockRepo.Setup(m => m.MyTrips(userId, 2, null, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
 
-        var result = await _tripService.MyTrips(userId, 1, ct);
+        var result = await _tripService.MyTrips(userId, 1, null, ct);
 
         var single = Assert.Single(result.Items);
         Assert.Null(single.PosterUrl);
@@ -83,7 +83,7 @@ public class TripServiceTests
         var userId = Guid.NewGuid();
         _mockRepo.Setup(m => m.MyTrips(userId, 2, null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
-        var result = await _tripService.MyTrips(userId, 1, ct);
+        var result = await _tripService.MyTrips(userId, 1, null, ct);
 
         Assert.Empty(result.Items);
         Assert.False(result.HasMore);
@@ -103,7 +103,7 @@ public class TripServiceTests
             expected.Add(TestData.NewTripSummary(posterPath: null));
         _mockRepo.Setup(m => m.MyTrips(userId, limit + 1, null, It.IsAny<CancellationToken>())).ReturnsAsync(expected);
 
-        var result = await _tripService.MyTrips(userId, limit, ct);
+        var result = await _tripService.MyTrips(userId, limit, null, ct);
 
         var lastReturned = expected[limit - 1];
         var expectedCursor = new TripCursor(lastReturned.WatchedAt, lastReturned.CreatedAt, lastReturned.Id);
@@ -128,7 +128,7 @@ public class TripServiceTests
             expected.Add(TestData.NewTripSummary(posterPath: null));
         _mockRepo.Setup(m => m.MyTrips(userId, limit + 1, null, It.IsAny<CancellationToken>())).ReturnsAsync(expected);
 
-        var result = await _tripService.MyTrips(userId, limit, ct);
+        var result = await _tripService.MyTrips(userId, limit, null, ct);
 
         Assert.Equal(expected.Select(t => t.Id), result.Items.Select(t => t.Id));
         Assert.False(result.HasMore);

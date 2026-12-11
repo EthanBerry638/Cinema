@@ -11,7 +11,7 @@ public class TripService (ITripRepository tripRepository, IOptions<TmdbSettings>
     private readonly ITripRepository _tripRepository = tripRepository;
     private readonly string _posterBaseUrl = tmdbSettings.Value.PosterBaseUrl;
     
-    public async Task<PagedResponse<TripSummaryResponse>> MyTrips(Guid userId, int limit, CancellationToken ct = default)
+    public async Task<PagedResponse<TripSummaryResponse>> MyTrips(Guid userId, int limit, string? cursor, CancellationToken ct = default)
     {
         var trips = await _tripRepository.MyTrips(userId, limit + 1, null, ct);
         
@@ -27,7 +27,6 @@ public class TripService (ITripRepository tripRepository, IOptions<TmdbSettings>
         var last = trips[limit - 1];
         return new PagedResponse<TripSummaryResponse>(items, hasMore, 
             CursorCodec.EncodeTrip(new TripCursor(last.WatchedAt, last.CreatedAt, last.Id)));
-
     }
 
     private string? BuildPosterUrl(string? posterPath) =>
