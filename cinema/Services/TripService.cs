@@ -13,7 +13,9 @@ public class TripService (ITripRepository tripRepository, IOptions<TmdbSettings>
     
     public async Task<PagedResponse<TripSummaryResponse>> MyTrips(Guid userId, int limit, string? cursor, CancellationToken ct = default)
     {
-        var trips = await _tripRepository.MyTrips(userId, limit + 1, null, ct);
+        CursorCodec.TryDecodeTrip(cursor, out var after);
+        
+        var trips = await _tripRepository.MyTrips(userId, limit + 1, after, ct);
         
         var hasMore = trips.Count > limit;
         
