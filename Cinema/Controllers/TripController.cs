@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Cinema.DTOs;
 using Cinema.Services;
 using Cinema.Settings;
@@ -36,7 +36,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [HttpDelete("{tripId}")]
     public async Task<ActionResult> DeleteTrip(Guid tripId, CancellationToken ct = default)
@@ -44,7 +44,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
         if (!TryGetUserId(out var userId))
             return Challenge();
 
-        return await _tripService.DeleteTrip(userId, tripId, ct) ? NoContent() : NotFound();
+        return await _tripService.DeleteTrip(userId: userId, tripId: tripId, ct) ? NoContent() : NotFound();
     }
 
     private bool TryGetUserId(out Guid userId) =>

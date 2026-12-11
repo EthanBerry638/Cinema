@@ -177,7 +177,7 @@ public sealed class TripServiceTests
         var tripId = Guid.NewGuid();
         _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
-        var result = await _tripService.DeleteTrip(userId, tripId, ct);
+        var result = await _tripService.DeleteTrip(userId: userId, tripId: tripId, ct);
 
         Assert.False(result);
         _mockRepo.Verify(m => m.DeleteTrip(userId, tripId, ct), Times.Once);
@@ -192,7 +192,7 @@ public sealed class TripServiceTests
         var tripId = Guid.NewGuid();
         _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        var result = await _tripService.DeleteTrip(userId, tripId, ct);
+        var result = await _tripService.DeleteTrip(userId: userId, tripId: tripId, ct);
 
         Assert.True(result);
         _mockRepo.Verify(m => m.DeleteTrip(userId, tripId, ct), Times.Once);

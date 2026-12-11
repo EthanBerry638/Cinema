@@ -374,7 +374,7 @@ public sealed class TripControllerTests : IAsyncDisposable
 
         Assert.NotNull(problem);
         Assert.Equal(400, problem.Status);
-        Assert.NotEmpty(problem.Errors);
+        Assert.Contains("tripId", problem.Errors.Keys);
     }
 
     [Fact]

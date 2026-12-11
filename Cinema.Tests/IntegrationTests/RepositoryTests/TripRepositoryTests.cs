@@ -233,14 +233,13 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task DeleteTrip_ShouldReturnFalse_WhenNoTripsExist()
+    public async Task DeleteTrip_ShouldReturnFalse_WhenTripDoesNotExist()
     {
         var ct = TestContext.Current.CancellationToken;
-
         await using var db = fixture.CreateDbContext();
         var repository = new TripRepository(db);
 
-        var result = await repository.DeleteTrip(Guid.NewGuid(), Guid.NewGuid(), ct);
+        var result = await repository.DeleteTrip(userId: Guid.NewGuid(), tripId: Guid.NewGuid(), ct);
 
         Assert.False(result);
     }
@@ -261,7 +260,7 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
         await using var db = fixture.CreateDbContext();
         var repository = new TripRepository(db);
 
-        var result = await repository.DeleteTrip(userWithoutTrip.Id, trip.Id, ct);
+        var result = await repository.DeleteTrip(userId: userWithoutTrip.Id, tripId: trip.Id, ct);
 
         Assert.False(result);
         await using var verifyDb = fixture.CreateDbContext();
@@ -286,7 +285,7 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
         await using var db = fixture.CreateDbContext();
         var repository = new TripRepository(db);
 
-        var result = await repository.DeleteTrip(user1.Id, tripToDelete.Id, ct);
+        var result = await repository.DeleteTrip(userId: user1.Id, tripId: tripToDelete.Id, ct);
 
         Assert.True(result);
         await using var verifyDb = fixture.CreateDbContext();
@@ -303,6 +302,6 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
         var repository = new TripRepository(db);
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => repository.DeleteTrip(Guid.NewGuid(), Guid.NewGuid(), ct));
+            () => repository.DeleteTrip(userId: Guid.NewGuid(), tripId: Guid.NewGuid(), ct));
     }
 }
