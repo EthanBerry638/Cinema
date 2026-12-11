@@ -25,7 +25,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
         [FromQuery] MyTripsRequest request,
         CancellationToken ct = default)
     {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        if (!TryGetUserId(out var userId))
             return Challenge();
 
         var trips = await _tripService.MyTrips(userId, request.Limit, request.Cursor, ct);
@@ -41,9 +41,12 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [HttpDelete("{tripId}")]
     public async Task<ActionResult> DeleteTrip(Guid tripId, CancellationToken ct = default)
     {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        if (!TryGetUserId(out var userId))
             return Challenge();
 
         return await _tripService.DeleteTrip(userId, tripId, ct) ? NoContent() : NotFound();
     }
+
+    private bool TryGetUserId(out Guid userId) =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
