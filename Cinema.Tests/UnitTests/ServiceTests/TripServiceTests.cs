@@ -167,4 +167,34 @@ public sealed class TripServiceTests
         Assert.Equal(trip.Id, single.Id);
         _mockRepo.Verify(m => m.MyTrips(userId, 2, expected, ct), Times.Once);
     }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturnFalse_WhenRepoReturnsFalse()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var tripId = Guid.NewGuid();
+        _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var result = await _tripService.DeleteTrip(userId: userId, tripId: tripId, ct);
+
+        Assert.False(result);
+        _mockRepo.Verify(m => m.DeleteTrip(userId, tripId, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturnTrue_WhenRepoReturnsTrue()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var tripId = Guid.NewGuid();
+        _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await _tripService.DeleteTrip(userId: userId, tripId: tripId, ct);
+
+        Assert.True(result);
+        _mockRepo.Verify(m => m.DeleteTrip(userId, tripId, ct), Times.Once);
+    }
 }

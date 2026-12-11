@@ -45,6 +45,11 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
         return new PagedResponse<TripSummaryResponse>(items, true, nextCursor);
     }
 
+    public async Task<bool> DeleteTrip(Guid userId, Guid tripId, CancellationToken ct = default)
+    {
+        return await _tripRepository.DeleteTrip(userId: userId, tripId: tripId, ct);
+    }
+
     private string? BuildPosterUrl(string? posterPath) =>
         string.IsNullOrWhiteSpace(posterPath)
             ? null

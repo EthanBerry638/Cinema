@@ -11,6 +11,7 @@ using Cinema.Settings;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
@@ -20,6 +21,7 @@ namespace Cinema.Tests.IntegrationTests.ControllerTests;
 public sealed class TripControllerTests : IAsyncDisposable
 {
     private const string MyTripsUrl = "/api/me/trips";
+    private const string TripsUrl = "/api/trips";
     private const int TestRateLimit = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -296,6 +298,122 @@ public sealed class TripControllerTests : IAsyncDisposable
         Assert.NotNull(problem);
         Assert.Equal(400, problem.Status);
         Assert.Contains(nameof(MyTripsRequest.Cursor), problem.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturn204AndDeleteOnlyTargetTrip_WhenTripExistsForUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user1 = TestData.NewUser();
+        var user2 = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var tripToDelete = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow);
+        var otherUser1Trip = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var user2Trip = TestData.NewTrip(user2.Id, movie.Id, DateTime.UtcNow);
+        await _fixture.Seed(
+            users: [user1, user2],
+            movies: [movie],
+            trips: [tripToDelete, otherUser1Trip, user2Trip]);
+
+        using var client = CreateClientFor(user1.Id);
+
+        using var response = await client.DeleteAsync($"{TripsUrl}/{tripToDelete.Id}", ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await using var verifyDb = _fixture.CreateDbContext();
+        Assert.False(await verifyDb.Trips.AnyAsync(t => t.Id == tripToDelete.Id, ct));
+        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == otherUser1Trip.Id, ct));
+        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == user2Trip.Id, ct));
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturn404_WhenTripDoesNotExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        using var response = await client.DeleteAsync($"{TripsUrl}/{Guid.NewGuid()}", ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturn404AndNotDeleteTrip_WhenTripBelongsToAnotherUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userWithTrip = TestData.NewUser();
+        var userWithoutTrip = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip = TestData.NewTrip(userWithTrip.Id, movie.Id, DateTime.UtcNow);
+        await _fixture.Seed(
+            users: [userWithTrip, userWithoutTrip],
+            movies: [movie],
+            trips: [trip]);
+
+        using var client = CreateClientFor(userWithoutTrip.Id);
+
+        using var response = await client.DeleteAsync($"{TripsUrl}/{trip.Id}", ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await using var verifyDb = _fixture.CreateDbContext();
+        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == trip.Id, ct));
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturn400ValidationProblem_WhenIdIsNotAGuid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        using var response = await client.DeleteAsync($"{TripsUrl}/not-a-guid", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains("tripId", problem.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturn401_WhenNotAuthenticated()
+    {
+        using var client = _factory.CreateClient();
+
+        using var response = await client.DeleteAsync(
+            $"{TripsUrl}/{Guid.NewGuid()}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturn401_WhenUserDoesNotHaveAnId()
+    {
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, "not a guid");
+
+        using var response = await client.DeleteAsync(
+            $"{TripsUrl}/{Guid.NewGuid()}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturn429_WhenRateLimitExceeded()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        for (var i = 0; i < TestRateLimit; i++)
+        {
+            using var response = await client.DeleteAsync($"{TripsUrl}/{Guid.NewGuid()}", ct);
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
+        }
+
+        using var limited = await client.DeleteAsync($"{TripsUrl}/{Guid.NewGuid()}", ct);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 
     public ValueTask DisposeAsync() => _baseFactory.DisposeAsync();
