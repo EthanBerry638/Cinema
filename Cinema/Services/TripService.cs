@@ -47,7 +47,7 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
 
     public async Task<bool> DeleteTrip(Guid userId, Guid tripId, CancellationToken ct = default)
     {
-        return false;
+        return await _tripRepository.DeleteTrip(userId, tripId, ct);
     }
 
     private string? BuildPosterUrl(string? posterPath) =>
