@@ -40,7 +40,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [EnableRateLimiting(TripRateLimitSettings.PolicyName)]
     [HttpDelete("{tripId}")]
-    public async Task<ActionResult<bool>> DeleteTrip(Guid tripId, CancellationToken ct = default)
+    public async Task<ActionResult> DeleteTrip(Guid tripId, CancellationToken ct = default)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return Challenge();
