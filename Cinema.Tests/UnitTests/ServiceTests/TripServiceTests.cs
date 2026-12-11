@@ -175,7 +175,7 @@ public sealed class TripServiceTests
         var ct = cts.Token;
         var userId = Guid.NewGuid();
         var tripId = Guid.NewGuid();
-        _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, ct)).ReturnsAsync(false);
+        _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         var result = await _tripService.DeleteTrip(userId, tripId, ct);
 
@@ -190,7 +190,7 @@ public sealed class TripServiceTests
         var ct = cts.Token;
         var userId = Guid.NewGuid();
         var tripId = Guid.NewGuid();
-        _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, ct)).ReturnsAsync(true);
+        _mockRepo.Setup(m => m.DeleteTrip(userId, tripId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         var result = await _tripService.DeleteTrip(userId, tripId, ct);
 
