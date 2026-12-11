@@ -60,10 +60,11 @@ public class TripControllerTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var trips = await response.Content.ReadFromJsonAsync<List<TripSummaryResponse>>(
+        var page = await response.Content.ReadFromJsonAsync<PagedResponse<TripSummaryResponse>>(
             JsonOptions, TestContext.Current.CancellationToken);
-        
-        Assert.Equal([newerTrip.Id, olderTrip.Id], trips!.Select(t => t.Id));
+
+        Assert.NotNull(page);
+        Assert.Equal([newerTrip.Id, olderTrip.Id], page.Items.Select(t => t.Id));
     }
 
     [Fact]
@@ -83,9 +84,13 @@ public class TripControllerTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        Assert.Empty(
-            (await response.Content.ReadFromJsonAsync<List<TripSummaryResponse>>(TestContext.Current.CancellationToken))
-            !);
+        var page = await response.Content.ReadFromJsonAsync<PagedResponse<TripSummaryResponse>>(
+            JsonOptions, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(page);
+        Assert.Empty(page.Items);
+        Assert.False(page.HasMore);
+        Assert.Null(page.NextCursor);
     }
 
     [Fact]
@@ -154,7 +159,7 @@ public class TripControllerTests : IAsyncDisposable
 
         using var response = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
         var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        var node = json![0]!["format"];
+        var node = json!["items"]![0]!["format"];
         
         Assert.Equal(JsonValueKind.String, node!.GetValueKind());
         Assert.Equal("Dolby", node.GetValue<string>());
@@ -164,7 +169,8 @@ public class TripControllerTests : IAsyncDisposable
     public async Task MyTrips_ShouldReturn500ProblemDetails_WhenUnhandledExceptionThrown()
     {
         var throwingRepo = new Mock<ITripRepository>();
-        throwingRepo.Setup(r => r.MyTrips(It.IsAny<Guid>(), 0, null, It.IsAny<CancellationToken>()))
+        throwingRepo.Setup(r => r.MyTrips(
+                It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<TripCursor?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception());
         using var client = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
             s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object))).CreateClient();
@@ -187,7 +193,8 @@ public class TripControllerTests : IAsyncDisposable
     {
         var exceptionMessage = "a very specific exception message";
         var throwingRepo = new Mock<ITripRepository>();
-        throwingRepo.Setup(r => r.MyTrips(It.IsAny<Guid>(), 0, null, It.IsAny<CancellationToken>()))
+        throwingRepo.Setup(r => r.MyTrips(
+                It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<TripCursor?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception(exceptionMessage));
         using var client = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
             s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object))).CreateClient();
