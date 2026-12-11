@@ -2,4 +2,5 @@
 
 public record PagedResponse<T>(
     IReadOnlyList<T> Items,
-    bool HasMore);
+    bool HasMore,
+    string? NextCursor);

@@ -21,7 +21,7 @@ public class TripService (ITripRepository tripRepository, IOptions<TmdbSettings>
                 BuildPosterUrl(t.PosterPath), t.WatchedAt, t.CinemaName, t.Format, t.PricePaid, t.Notes))
             .ToList();
 
-        return new PagedResponse<TripSummaryResponse>(items, hasMore);
+        return new PagedResponse<TripSummaryResponse>(items, hasMore, "");
     }
 
     private string? BuildPosterUrl(string? posterPath) =>
