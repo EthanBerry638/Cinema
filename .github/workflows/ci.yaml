@@ -44,12 +44,12 @@ jobs:
       - name: Check for missing migrations
         run: |
           dotnet tool install --global dotnet-ef --version 10.*
-          dotnet ef migrations has-pending-model-changes --project cinema
+          dotnet ef migrations has-pending-model-changes --project Cinema
 
       - name: Apply migrations to CI database
         env:
           ConnectionStrings__Cinema: "Host=localhost;Port=5432;Database=${{ env.POSTGRES_DB }};Username=${{ env.POSTGRES_USER }};Password=${{ env.POSTGRES_PASSWORD }}"
-        run: dotnet ef database update --project cinema
+        run: dotnet ef database update --project Cinema
 
       - name: Test
         run: dotnet test --no-build --configuration Release
@@ -60,4 +60,4 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Build Docker image
-        run: docker build --file cinema/Dockerfile --tag cinema:ci .
+        run: docker build --file Cinema/Dockerfile --tag cinema:ci .

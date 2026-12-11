@@ -1,0 +1,95 @@
+using System.Security.Claims;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Cinema.Data;
+using Cinema.DTOs.Validators;
+using Cinema.Middleware;
+using Cinema.Models;
+using Cinema.Repositories;
+using Cinema.Services;
+using Cinema.Settings;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Scalar.AspNetCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOpenApi();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+builder.Services.AddOptions<TmdbSettings>()
+    .BindConfiguration(TmdbSettings.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddOptions<TripRateLimitSettings>()
+    .BindConfiguration(TripRateLimitSettings.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddValidatorsFromAssemblyContaining<MyTripsRequestValidator>();
+
+builder.Services.AddDbContext<CinemaDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Cinema")));
+
+builder.Services.AddIdentityApiEndpoints<User>()
+    .AddEntityFrameworkStores<CinemaDbContext>();
+
+builder.Services.AddAuthorization();
+
+builder.Services.AddControllers(o => o.Filters.Add<ValidationActionFilter>())
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddScoped<TripService>();
+builder.Services.AddScoped<ITripRepository, TripRepository>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy(TripRateLimitSettings.PolicyName, context =>
+    {
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var rateLimitSettings = context.RequestServices
+            .GetRequiredService<IOptions<TripRateLimitSettings>>().Value;
+
+        if (userId is null)
+            // Anonymous users are not rate limited yet: https://github.com/EthanBerry638/Cinema/issues/2
+            return RateLimitPartition.GetNoLimiter("anonymous");
+
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            partitionKey: userId,
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = rateLimitSettings.PermitLimit,
+                Window = rateLimitSettings.Window,
+                SegmentsPerWindow = rateLimitSettings.SegmentsPerWindow,
+                QueueLimit = 0
+            });
+    });
+});
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+app.MapControllers();
+app.MapGroup("/api/auth").MapIdentityApi<User>();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<CinemaDbContext>().Database.MigrateAsync();
+}
+
+app.Run();
