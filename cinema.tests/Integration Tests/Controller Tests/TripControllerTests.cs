@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using cinema.DTOs;
+using cinema.DTOs.Validators;
 using cinema.Models;
 using cinema.Repositories;
 using cinema.Settings;
@@ -60,10 +61,11 @@ public class TripControllerTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var trips = await response.Content.ReadFromJsonAsync<List<TripSummaryResponse>>(
+        var page = await response.Content.ReadFromJsonAsync<PagedResponse<TripSummaryResponse>>(
             JsonOptions, TestContext.Current.CancellationToken);
-        
-        Assert.Equal([newerTrip.Id, olderTrip.Id], trips!.Select(t => t.Id));
+
+        Assert.NotNull(page);
+        Assert.Equal([newerTrip.Id, olderTrip.Id], page.Items.Select(t => t.Id));
     }
 
     [Fact]
@@ -83,9 +85,13 @@ public class TripControllerTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        Assert.Empty(
-            (await response.Content.ReadFromJsonAsync<List<TripSummaryResponse>>(TestContext.Current.CancellationToken))
-            !);
+        var page = await response.Content.ReadFromJsonAsync<PagedResponse<TripSummaryResponse>>(
+            JsonOptions, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(page);
+        Assert.Empty(page.Items);
+        Assert.False(page.HasMore);
+        Assert.Null(page.NextCursor);
     }
 
     [Fact]
@@ -154,7 +160,7 @@ public class TripControllerTests : IAsyncDisposable
 
         using var response = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
         var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        var node = json![0]!["format"];
+        var node = json!["items"]![0]!["format"];
         
         Assert.Equal(JsonValueKind.String, node!.GetValueKind());
         Assert.Equal("Dolby", node.GetValue<string>());
@@ -164,7 +170,8 @@ public class TripControllerTests : IAsyncDisposable
     public async Task MyTrips_ShouldReturn500ProblemDetails_WhenUnhandledExceptionThrown()
     {
         var throwingRepo = new Mock<ITripRepository>();
-        throwingRepo.Setup(r => r.MyTrips(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        throwingRepo.Setup(r => r.MyTrips(
+                It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<TripCursor?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception());
         using var client = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
             s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object))).CreateClient();
@@ -187,7 +194,8 @@ public class TripControllerTests : IAsyncDisposable
     {
         var exceptionMessage = "a very specific exception message";
         var throwingRepo = new Mock<ITripRepository>();
-        throwingRepo.Setup(r => r.MyTrips(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        throwingRepo.Setup(r => r.MyTrips(
+                It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<TripCursor?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception(exceptionMessage));
         using var client = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
             s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object))).CreateClient();
@@ -200,6 +208,94 @@ public class TripControllerTests : IAsyncDisposable
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         
         Assert.DoesNotContain(exceptionMessage, body);
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldWalkAllPagesInOrder_WhenPaginatingWithCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip1 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var trip2 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-2));
+        var trip3 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-3));
+        var trip4 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-4));
+        var trip5 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-5));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [trip3, trip1, trip5, trip2, trip4]);
+
+        using var client = CreateClientFor(user.Id);
+
+        using var firstResponse = await client.GetAsync($"{MyTripsUrl}?limit=2", ct);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        var firstPage = await firstResponse.Content.ReadFromJsonAsync<PagedResponse<TripSummaryResponse>>(
+            JsonOptions, ct);
+
+        Assert.NotNull(firstPage);
+        Assert.Equal([trip1.Id, trip2.Id], firstPage.Items.Select(t => t.Id));
+        Assert.True(firstPage.HasMore);
+        Assert.NotNull(firstPage.NextCursor);
+
+        using var secondResponse = await client.GetAsync($"{MyTripsUrl}?limit=2&cursor={firstPage.NextCursor}", ct);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        var secondPage = await secondResponse.Content.ReadFromJsonAsync<PagedResponse<TripSummaryResponse>>(
+            JsonOptions, ct);
+
+        Assert.NotNull(secondPage);
+        Assert.Equal([trip3.Id, trip4.Id], secondPage.Items.Select(t => t.Id));
+        Assert.True(secondPage.HasMore);
+        Assert.NotNull(secondPage.NextCursor);
+
+        using var thirdResponse = await client.GetAsync($"{MyTripsUrl}?limit=2&cursor={secondPage.NextCursor}", ct);
+        Assert.Equal(HttpStatusCode.OK, thirdResponse.StatusCode);
+        var thirdPage = await thirdResponse.Content.ReadFromJsonAsync<PagedResponse<TripSummaryResponse>>(
+            JsonOptions, ct);
+
+        Assert.NotNull(thirdPage);
+        Assert.Equal([trip5.Id], thirdPage.Items.Select(t => t.Id));
+        Assert.False(thirdPage.HasMore);
+        Assert.Null(thirdPage.NextCursor);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(MyTripsRequestValidator.MaxLimit + 1)]
+    public async Task MyTrips_ShouldReturn400ValidationProblem_WhenLimitIsOutOfBounds(int limit)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        using var response = await client.GetAsync($"{MyTripsUrl}?limit={limit}", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains(nameof(MyTripsRequest.Limit), problem.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldReturn400ValidationProblem_WhenCursorIsInvalid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        using var response = await client.GetAsync($"{MyTripsUrl}?cursor=not-a-valid-cursor", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains(nameof(MyTripsRequest.Cursor), problem.Errors.Keys);
     }
 
     public ValueTask DisposeAsync() => _baseFactory.DisposeAsync();

@@ -1,4 +1,5 @@
-﻿using cinema.Models;
+﻿using cinema.DTOs;
+using cinema.Models;
 using cinema.Repositories;
 
 namespace cinema.tests.Integration_Tests.Repository_Tests;
@@ -25,7 +26,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
 
-        var result = await repository.MyTrips(user.Id, TestContext.Current.CancellationToken);
+        var result = await repository.MyTrips(user.Id, 3, null, TestContext.Current.CancellationToken);
 
         Assert.Equal([newerTrip.Id, olderTrip.Id], result.Select(t => t.Id));
 
@@ -63,7 +64,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
 
-        var result = await repository.MyTrips(user.Id, TestContext.Current.CancellationToken);
+        var result = await repository.MyTrips(user.Id, 1, null, TestContext.Current.CancellationToken);
 
         Assert.Empty(result);
     }
@@ -76,7 +77,7 @@ public class TripRepositoryTests(PostgresFixture fixture)
         var repository = new TripRepository(db);
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => repository.MyTrips(Guid.NewGuid(), ct));
+            () => repository.MyTrips(Guid.NewGuid(), 1, null, ct));
     }
 
     [Fact]
@@ -101,8 +102,134 @@ public class TripRepositoryTests(PostgresFixture fixture)
         await using var db = _fixture.CreateDbContext();
         var repository = new TripRepository(db);
         
-        var result = await repository.MyTrips(user.Id, TestContext.Current.CancellationToken);
+        var result = await repository.MyTrips(user.Id, 3, null, TestContext.Current.CancellationToken);
         
         Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id, yesterdaysTrip3.Id], result.Select(t => t.Id));
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldReturn2MostRecentTrips_WhenOnly2TripsAreAskedFor()
+    {
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip1 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var trip2 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-3));
+        var trip3 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-5));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [trip1, trip2, trip3]);
+        
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+        
+        var result = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        
+        Assert.Equal([trip1.Id, trip2.Id], result.Select(t => t.Id));
+    }
+    
+    [Fact]
+    public async Task MyTrips_ShouldReturnNextPage_WhenCursorIsGiven()
+    {
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip1 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var trip2 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-2));
+        var trip3 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-3));
+        var trip4 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-4));
+        var trip5 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-5));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [trip1, trip2, trip3, trip4, trip5]);
+        
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+        
+        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        var last = firstPage.Last();
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
+        
+        Assert.Equal([trip1.Id, trip2.Id], firstPage.Select(t => t.Id));
+        Assert.Equal([trip3.Id, trip4.Id], secondPage.Select(t => t.Id));
+    }
+    
+    [Fact]
+    public async Task MyTrips_ShouldNotSkipTrips_WhenPageBoundaryHasSameWatchedAt()
+    {
+        var watchedAt = DateTime.UtcNow.AddDays(-1);
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var yesterdaysTrip1 = TestData.NewTrip(user.Id, movie.Id, watchedAt,
+            createdAt: DateTime.UtcNow);
+        var yesterdaysTrip2 = TestData.NewTrip(user.Id, movie.Id, watchedAt,
+            createdAt: DateTime.UtcNow.AddDays(-1));
+        var yesterdaysTrip3 = TestData.NewTrip(user.Id, movie.Id, watchedAt,
+            createdAt: DateTime.UtcNow.AddDays(-3));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [yesterdaysTrip3, yesterdaysTrip1, yesterdaysTrip2]);
+        
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+        
+        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        var last = firstPage.Last();
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
+        
+        Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id], firstPage.Select(t => t.Id));
+        Assert.Equal([yesterdaysTrip3.Id], secondPage.Select(t => t.Id));
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldNotSkipTrips_WhenPageBoundaryHasSameWatchedAtAndCreatedAt()
+    {
+        var watchedAt = DateTime.UtcNow.AddDays(-1);
+        var createdAt = DateTime.UtcNow.AddDays(-1);
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var yesterdaysTrip1 = TestData.NewTrip(user.Id, movie.Id, watchedAt, createdAt: createdAt,
+            id: Guid.Parse("00000000-0000-0000-0000-000000000003"));
+        var yesterdaysTrip2 = TestData.NewTrip(user.Id, movie.Id, watchedAt, createdAt: createdAt,
+            id: Guid.Parse("00000000-0000-0000-0000-000000000002"));
+        var yesterdaysTrip3 = TestData.NewTrip(user.Id, movie.Id, watchedAt, createdAt: createdAt,
+            id: Guid.Parse("00000000-0000-0000-0000-000000000001"));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [yesterdaysTrip3, yesterdaysTrip1, yesterdaysTrip2]);
+        
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+        
+        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        var last = firstPage.Last();
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
+        
+        Assert.Equal([yesterdaysTrip1.Id, yesterdaysTrip2.Id], firstPage.Select(t => t.Id));
+        Assert.Equal([yesterdaysTrip3.Id], secondPage.Select(t => t.Id));
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldReturnEmpty_WhenCursorIsAtLastTrip()
+    {
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip1 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var trip2 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-2));
+        await _fixture.SeedAsync(
+            users: [user],
+            movies: [movie],
+            trips: [trip1, trip2]);
+
+        await using var db = _fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var firstPage = await repository.MyTrips(user.Id, 2, null, TestContext.Current.CancellationToken);
+        var last = firstPage.Last();
+        var secondPage = await repository.MyTrips(user.Id, 2, new TripCursor(last.WatchedAt, last.CreatedAt, last.Id), TestContext.Current.CancellationToken);
+
+        Assert.Empty(secondPage);
     }
 }

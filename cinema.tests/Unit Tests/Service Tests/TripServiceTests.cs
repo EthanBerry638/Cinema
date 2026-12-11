@@ -1,4 +1,5 @@
 ﻿using cinema.DTOs;
+using cinema.Helpers;
 using cinema.Models;
 using cinema.Repositories;
 using cinema.Services;
@@ -28,32 +29,34 @@ public class TripServiceTests
         var ct = cts.Token;
         var userId = Guid.NewGuid();
         var watchedAt = new DateTime(2026, 11, 1, 19, 30, 0, DateTimeKind.Utc);
-        var firstTripId = Guid.NewGuid();
-        var firstMovieId = Guid.NewGuid();
-        var secondTripId = Guid.NewGuid();
-        var secondMovieId = Guid.NewGuid();
-        var tripSummaries = new List<TripSummary>
-        {
-            new(firstTripId, firstMovieId, "Dune: Part Two", "/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
-                watchedAt, "Odeon Leicester Square", Format.Dolby, 18.50m, "Front row, great sound"),
-            new(secondTripId, secondMovieId, "Oppenheimer", "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
-                watchedAt.AddDays(-14), "BFI IMAX", Format.Imax, 22.00m, null)
-        };
-        _mockRepo.Setup(m => m.MyTrips(userId, It.IsAny<CancellationToken>())).ReturnsAsync(tripSummaries);
+        var first = TestData.NewTripSummary(
+            title: "Dune: Part Two",
+            posterPath: "/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
+            watchedAt: watchedAt,
+            cinemaName: "Odeon Leicester Square",
+            format: Format.Dolby,
+            pricePaid: 18.50m,
+            notes: "Front row, great sound");
+        var second = TestData.NewTripSummary(
+            title: "Oppenheimer",
+            posterPath: "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
+            watchedAt: watchedAt.AddDays(-14),
+            cinemaName: "BFI IMAX",
+            format: Format.Imax,
+            pricePaid: 22.00m);
+        _mockRepo.Setup(m => m.MyTrips(userId, 3, null, It.IsAny<CancellationToken>())).ReturnsAsync([first, second]);
         var expected = new List<TripSummaryResponse>
         {
-            new(firstTripId, firstMovieId, "Dune: Part Two",
-                $"{PosterBaseUrl}/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
-                watchedAt, "Odeon Leicester Square", Format.Dolby, 18.50m, "Front row, great sound"),
-            new(secondTripId, secondMovieId, "Oppenheimer",
-                $"{PosterBaseUrl}/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
-                watchedAt.AddDays(-14), "BFI IMAX", Format.Imax, 22.00m, null)
+            new(first.Id, first.MovieId, first.Title, $"{PosterBaseUrl}{first.PosterPath}",
+                first.WatchedAt, first.CinemaName, first.Format, first.PricePaid, first.Notes),
+            new(second.Id, second.MovieId, second.Title, $"{PosterBaseUrl}{second.PosterPath}",
+                second.WatchedAt, second.CinemaName, second.Format, second.PricePaid, second.Notes)
         };
         
-        var result = await _tripService.MyTrips(userId, ct);
+        var result = await _tripService.MyTrips(userId, 2, null, ct);
         
-        Assert.Equal(expected, result);
-        _mockRepo.Verify(m => m.MyTrips(userId, ct), Times.Once);
+        Assert.Equal(expected, result.Items);
+        _mockRepo.Verify(m => m.MyTrips(userId, 3, null, ct), Times.Once);
     }
 
     [Fact]
@@ -62,16 +65,14 @@ public class TripServiceTests
         using var cts = new CancellationTokenSource();
         var ct = cts.Token;
         var userId = Guid.NewGuid();
-        var trip = new TripSummary(Guid.NewGuid(), Guid.NewGuid(), "Obscure Indie Film", null,
-            new DateTime(2026, 10, 5, 20, 0, 0, DateTimeKind.Utc), "Prince Charles Cinema",
-            Format.Dolby, null, null);
-        _mockRepo.Setup(m => m.MyTrips(userId, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
+        var trip = TestData.NewTripSummary(posterPath: null);
+        _mockRepo.Setup(m => m.MyTrips(userId, 2, null, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
 
-        var result = await _tripService.MyTrips(userId, ct);
+        var result = await _tripService.MyTrips(userId, 1, null, ct);
 
-        var single = Assert.Single(result);
+        var single = Assert.Single(result.Items);
         Assert.Null(single.PosterUrl);
-        _mockRepo.Verify(m => m.MyTrips(userId, ct), Times.Once);
+        _mockRepo.Verify(m => m.MyTrips(userId, 2, null, ct), Times.Once);
     }
 
     [Fact]
@@ -80,11 +81,78 @@ public class TripServiceTests
         using var cts = new CancellationTokenSource();
         var ct = cts.Token;
         var userId = Guid.NewGuid();
-        _mockRepo.Setup(m => m.MyTrips(userId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _mockRepo.Setup(m => m.MyTrips(userId, 2, null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
-        var result = await _tripService.MyTrips(userId, ct);
+        var result = await _tripService.MyTrips(userId, 1, null, ct);
 
-        Assert.Empty(result);
-        _mockRepo.Verify(m => m.MyTrips(userId, ct), Times.Once);
+        Assert.Empty(result.Items);
+        Assert.False(result.HasMore);
+        Assert.Null(result.NextCursor);
+        _mockRepo.Verify(m => m.MyTrips(userId, 2, null, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldReturnHasMoreAndNextCursor_WhenMoreTripsExist()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var limit = 5;
+        var expected = new List<TripSummary>();
+        for (var i = 1; i <= limit + 1; i++)
+            expected.Add(TestData.NewTripSummary(posterPath: null));
+        _mockRepo.Setup(m => m.MyTrips(userId, limit + 1, null, It.IsAny<CancellationToken>())).ReturnsAsync(expected);
+
+        var result = await _tripService.MyTrips(userId, limit, null, ct);
+
+        var lastReturned = expected[limit - 1];
+        var expectedCursor = new TripCursor(lastReturned.WatchedAt, lastReturned.CreatedAt, lastReturned.Id);
+        Assert.Equal(
+            expected.Take(limit).Select(t => t.Id),
+            result.Items.Select(t => t.Id));
+        Assert.True(result.HasMore);
+        Assert.True(CursorCodec.TryDecodeTrip(result.NextCursor, out var decodedCursor));
+        Assert.Equal(expectedCursor, decodedCursor);
+        _mockRepo.Verify(m => m.MyTrips(userId, limit + 1, null, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldReturnHasMoreFalseAndNullCursor_WhenNoMoreTripsExist()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var limit = 5;
+        var expected = new List<TripSummary>();
+        for (var i = 0; i < limit; i++)
+            expected.Add(TestData.NewTripSummary(posterPath: null));
+        _mockRepo.Setup(m => m.MyTrips(userId, limit + 1, null, It.IsAny<CancellationToken>())).ReturnsAsync(expected);
+
+        var result = await _tripService.MyTrips(userId, limit, null, ct);
+
+        Assert.Equal(expected.Select(t => t.Id), result.Items.Select(t => t.Id));
+        Assert.False(result.HasMore);
+        Assert.Null(result.NextCursor);
+        _mockRepo.Verify(m => m.MyTrips(userId, limit + 1, null, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task MyTrips_ShouldPassDecodedCursorToRepository_WhenCursorIsValid()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var watchedAt = DateTime.UtcNow.AddDays(-1);
+        var createdAt = DateTime.UtcNow;
+        var tripId = Guid.NewGuid();
+        var expected = new TripCursor(watchedAt, createdAt, tripId);
+        var userId = Guid.NewGuid();
+        var trip = TestData.NewTripSummary(posterPath: null);
+        _mockRepo.Setup(m => m.MyTrips(userId, 2, expected, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
+
+        var result = await _tripService.MyTrips(userId, 1, CursorCodec.EncodeTrip(expected), ct);
+
+        var single = Assert.Single(result.Items);
+        Assert.Equal(trip.Id, single.Id);
+        _mockRepo.Verify(m => m.MyTrips(userId, 2, expected, ct), Times.Once);
     }
 }

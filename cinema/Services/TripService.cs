@@ -1,4 +1,5 @@
 ﻿using cinema.DTOs;
+using cinema.Helpers;
 using cinema.Repositories;
 using cinema.Settings;
 using Microsoft.Extensions.Options;
@@ -10,13 +11,24 @@ public class TripService (ITripRepository tripRepository, IOptions<TmdbSettings>
     private readonly ITripRepository _tripRepository = tripRepository;
     private readonly string _posterBaseUrl = tmdbSettings.Value.PosterBaseUrl;
     
-    public async Task<List<TripSummaryResponse>> MyTrips(Guid userId, CancellationToken ct = default)
+    public async Task<PagedResponse<TripSummaryResponse>> MyTrips(Guid userId, int limit, string? cursor, CancellationToken ct = default)
     {
-        var trips = await _tripRepository.MyTrips(userId, ct);
+        CursorCodec.TryDecodeTrip(cursor, out var after);
+        
+        var trips = await _tripRepository.MyTrips(userId, limit + 1, after, ct);
+        
+        var hasMore = trips.Count > limit;
+        
+        var items = trips.Take(limit)
+            .Select(t => new TripSummaryResponse(t.Id, t.MovieId, t.Title, 
+                BuildPosterUrl(t.PosterPath), t.WatchedAt, t.CinemaName, t.Format, t.PricePaid, t.Notes))
+            .ToList();
 
-        return trips.Select(t => new TripSummaryResponse(
-            t.Id, t.MovieId, t.Title, BuildPosterUrl(t.PosterPath), t.WatchedAt, t.CinemaName,
-            t.Format, t.PricePaid, t.Notes)).ToList();
+        if (!hasMore) return new PagedResponse<TripSummaryResponse>(items, hasMore, null);
+        
+        var last = trips[limit - 1];
+        return new PagedResponse<TripSummaryResponse>(items, hasMore, 
+            CursorCodec.EncodeTrip(new TripCursor(last.WatchedAt, last.CreatedAt, last.Id)));
     }
 
     private string? BuildPosterUrl(string? posterPath) =>

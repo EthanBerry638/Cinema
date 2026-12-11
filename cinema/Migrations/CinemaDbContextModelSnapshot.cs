@@ -276,7 +276,8 @@ namespace cinema.Migrations
 
                     b.HasIndex("MovieId");
 
-                    b.HasIndex("UserId", "WatchedAt");
+                    b.HasIndex("UserId", "WatchedAt", "CreatedAt", "Id")
+                        .IsDescending(false, true, true, true);
 
                     b.ToTable("Trips");
                 });
