@@ -3,7 +3,7 @@ services:
     image: cinema
     build:
       context: .
-      dockerfile: cinema/Dockerfile
+      dockerfile: Cinema/Dockerfile
     ports:
       - "8080:8080"
       - "8081:8081"
