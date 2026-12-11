@@ -135,4 +135,24 @@ public class TripServiceTests
         Assert.Null(result.NextCursor);
         _mockRepo.Verify(m => m.MyTrips(userId, limit + 1, null, ct), Times.Once);
     }
+
+    [Fact]
+    public async Task MyTrips_ShouldPassDecodedCursorToRepository_WhenCursorIsValid()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var watchedAt = DateTime.UtcNow.AddDays(-1);
+        var createdAt = DateTime.UtcNow;
+        var tripId = Guid.NewGuid();
+        var expected = new TripCursor(watchedAt, createdAt, tripId);
+        var userId = Guid.NewGuid();
+        var trip = TestData.NewTripSummary(posterPath: null);
+        _mockRepo.Setup(m => m.MyTrips(userId, 2, expected, It.IsAny<CancellationToken>())).ReturnsAsync([trip]);
+
+        var result = await _tripService.MyTrips(userId, 1, CursorCodec.EncodeTrip(expected), ct);
+
+        var single = Assert.Single(result.Items);
+        Assert.Equal(trip.Id, single.Id);
+        _mockRepo.Verify(m => m.MyTrips(userId, 2, expected, ct), Times.Once);
+    }
 }
