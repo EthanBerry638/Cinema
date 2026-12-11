@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Cinema.DTOs;
 using Cinema.Services;
 using Cinema.Settings;
@@ -31,5 +31,11 @@ public sealed class TripController(TripService tripService) : ControllerBase
         var trips = await _tripService.MyTrips(userId, request.Limit, request.Cursor, ct);
 
         return Ok(trips);
+    }
+
+    [HttpDelete("{tripId}")]
+    public async Task<ActionResult<bool>> DeleteTrip(Guid tripId, CancellationToken ct = default)
+    {
+        return Ok();
     }
 }
