@@ -46,4 +46,9 @@ public sealed class TripRepository(CinemaDbContext db) : ITripRepository
                 tm.t.CreatedAt))
             .ToListAsync(cancellationToken: ct);
     }
+
+    public async Task<bool> DeleteTrip(Guid userId, CancellationToken ct)
+    {
+        return true;
+    }
 }
