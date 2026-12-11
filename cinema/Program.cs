@@ -2,11 +2,13 @@ using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using cinema.Data;
+using cinema.DTOs.Validators;
 using cinema.Middleware;
 using cinema.Models;
 using cinema.Repositories;
 using cinema.Services;
 using cinema.Settings;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
@@ -28,6 +30,8 @@ builder.Services.AddOptions<TripRateLimitSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+builder.Services.AddValidatorsFromAssemblyContaining<MyTripsRequestValidator>();
+
 builder.Services.AddDbContext<CinemaDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Cinema")));
 
@@ -36,7 +40,7 @@ builder.Services.AddIdentityApiEndpoints<User>()
 
 builder.Services.AddAuthorization();
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(o => o.Filters.Add<ValidationActionFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddScoped<TripService>();
