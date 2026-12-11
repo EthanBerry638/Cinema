@@ -11,6 +11,7 @@ namespace Cinema.Controllers;
 [ApiController]
 [Route("api/trips")]
 [Authorize]
+[EnableRateLimiting(TripRateLimitSettings.PolicyName)]
 public sealed class TripController(TripService tripService) : ControllerBase
 {
     private readonly TripService _tripService = tripService;
@@ -19,7 +20,6 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
-    [EnableRateLimiting(TripRateLimitSettings.PolicyName)]
     [HttpGet("/api/me/trips")]
     public async Task<ActionResult<PagedResponse<TripSummaryResponse>>> MyTrips(
         [FromQuery] MyTripsRequest request,
@@ -38,7 +38,6 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
-    [EnableRateLimiting(TripRateLimitSettings.PolicyName)]
     [HttpDelete("{tripId}")]
     public async Task<ActionResult> DeleteTrip(Guid tripId, CancellationToken ct = default)
     {
