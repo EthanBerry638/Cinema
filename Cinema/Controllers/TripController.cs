@@ -33,9 +33,18 @@ public sealed class TripController(TripService tripService) : ControllerBase
         return Ok(trips);
     }
 
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [EnableRateLimiting(TripRateLimitSettings.PolicyName)]
     [HttpDelete("{tripId}")]
     public async Task<ActionResult<bool>> DeleteTrip(Guid tripId, CancellationToken ct = default)
     {
-        return Ok();
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Challenge();
+
+        return await _tripService.DeleteTrip(userId, tripId, ct) ? NoContent() : NotFound();
     }
 }
