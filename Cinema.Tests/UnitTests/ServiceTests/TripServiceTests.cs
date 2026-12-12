@@ -223,6 +223,93 @@ public sealed class TripServiceTests
     }
 
     [Fact]
+    public async Task UpdateTrip_ShouldReturnNull_WhenRepoReturnsNull()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var tripId = Guid.NewGuid();
+        var watchedAt = new DateTime(2026, 11, 1, 19, 30, 0, DateTimeKind.Utc);
+        var request = new UpdateTripRequest(
+            Guid.NewGuid(),
+            "BFI IMAX",
+            Format.Imax,
+            watchedAt);
+        _mockRepo.Setup(m => m.UpdateTrip(It.IsAny<Trip>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TripSummary?)null);
+
+        var result = await _tripService.UpdateTrip(userId: userId, tripId: tripId, request, ct);
+
+        Assert.Null(result);
+        _mockRepo.Verify(m => m.UpdateTrip(
+            It.Is<Trip>(t =>
+                t.Id == tripId &&
+                t.UserId == userId &&
+                t.MovieId == request.MovieId &&
+                t.CinemaName == request.CinemaName &&
+                t.Format == request.Format &&
+                t.WatchedAt == watchedAt &&
+                t.PricePaid == null &&
+                t.Notes == null),
+            ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateTrip_ShouldReturnTripWithFullPosterUrl_WhenRepoReturnsSummary()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var tripId = Guid.NewGuid();
+        var movieId = Guid.NewGuid();
+        var watchedAt = new DateTime(2026, 11, 1, 19, 30, 0, DateTimeKind.Utc);
+        var request = new UpdateTripRequest(
+            movieId,
+            "Odeon Leicester Square",
+            Format.Dolby,
+            watchedAt,
+            18.50M,
+            "Front row, great sound");
+        var summary = TestData.NewTripSummary(
+            title: "Dune: Part Two",
+            posterPath: "/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
+            watchedAt: watchedAt,
+            cinemaName: request.CinemaName,
+            format: request.Format,
+            pricePaid: request.PricePaid,
+            notes: request.Notes,
+            id: tripId,
+            movieId: movieId);
+        _mockRepo.Setup(m => m.UpdateTrip(It.IsAny<Trip>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(summary);
+        var expected = new TripSummaryResponse(
+            summary.Id,
+            summary.MovieId,
+            summary.Title,
+            $"{PosterBaseUrl}{summary.PosterPath}",
+            summary.WatchedAt,
+            summary.CinemaName,
+            summary.Format,
+            summary.PricePaid,
+            summary.Notes);
+
+        var result = await _tripService.UpdateTrip(userId: userId, tripId: tripId, request, ct);
+
+        Assert.Equal(expected, result);
+        _mockRepo.Verify(m => m.UpdateTrip(
+            It.Is<Trip>(t =>
+                t.Id == tripId &&
+                t.UserId == userId &&
+                t.MovieId == request.MovieId &&
+                t.CinemaName == request.CinemaName &&
+                t.Format == request.Format &&
+                t.WatchedAt == watchedAt &&
+                t.PricePaid == request.PricePaid &&
+                t.Notes == request.Notes),
+            ct), Times.Once);
+    }
+
+    [Fact]
     public async Task CreateTrip_ShouldReturnTripWithFullPosterUrl_WhenRepoReturnsSummary()
     {
         using var cts = new CancellationTokenSource();
