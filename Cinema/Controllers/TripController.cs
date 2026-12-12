@@ -56,7 +56,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [HttpPost]
     public async Task<ActionResult<TripSummaryResponse>> CreateTrip(
-        [FromBody] CreateTripRequest request,
+        CreateTripRequest request,
         CancellationToken ct = default)
     {
         if (!TryGetUserId(out var userId))
