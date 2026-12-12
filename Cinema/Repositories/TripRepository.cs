@@ -52,7 +52,25 @@ public sealed class TripRepository(CinemaDbContext db) : ITripRepository
 
     public async Task<TripSummary?> GetTrip(Guid userId, Guid tripId, CancellationToken ct)
     {
-        throw new NotImplementedException();
+        return await _db.Trips
+            .Where(t => t.UserId == userId && t.Id == tripId)
+            .Join(
+                _db.Movies,
+                t => t.MovieId,
+                m => m.Id,
+                (t, m) => new { t, m })
+            .Select(tm => new TripSummary(
+                tm.t.Id,
+                tm.t.MovieId,
+                tm.m.Title,
+                tm.m.PosterPath,
+                tm.t.WatchedAt,
+                tm.t.CinemaName,
+                tm.t.Format,
+                tm.t.PricePaid,
+                tm.t.Notes,
+                tm.t.CreatedAt))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<TripSummary?> CreateTrip(Trip trip, CancellationToken ct)
