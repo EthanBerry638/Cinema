@@ -1,7 +1,7 @@
 using System.Buffers.Text;
 using System.Text;
-using Cinema.DTOs;
-using Cinema.Helpers;
+using Cinema.Api.DTOs;
+using Cinema.Api.Helpers;
 
 namespace Cinema.Tests.UnitTests;
 

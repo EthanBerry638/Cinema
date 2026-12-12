@@ -1,4 +1,4 @@
-using Cinema.Settings;
+using Cinema.Api.Settings;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;

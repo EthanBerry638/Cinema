@@ -1,5 +1,5 @@
-using Cinema.DTOs;
-using Cinema.Models;
+using Cinema.Api.DTOs;
+using Cinema.Api.Models;
 
 namespace Cinema.Tests;
 

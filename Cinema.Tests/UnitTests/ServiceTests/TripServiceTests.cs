@@ -1,9 +1,9 @@
-using Cinema.DTOs;
-using Cinema.Helpers;
-using Cinema.Models;
-using Cinema.Repositories;
-using Cinema.Services;
-using Cinema.Settings;
+using Cinema.Api.DTOs;
+using Cinema.Api.Helpers;
+using Cinema.Api.Models;
+using Cinema.Api.Repositories;
+using Cinema.Api.Services;
+using Cinema.Api.Settings;
 using Microsoft.Extensions.Options;
 using Moq;
 

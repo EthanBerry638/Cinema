@@ -1,5 +1,5 @@
-using Cinema.Data;
-using Cinema.Models;
+using Cinema.Api.Data;
+using Cinema.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 

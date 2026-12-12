@@ -1,6 +1,6 @@
-using Cinema.DTOs;
-using Cinema.DTOs.Validators;
-using Cinema.Models;
+using Cinema.Api.DTOs;
+using Cinema.Api.DTOs.Validators;
+using Cinema.Api.Models;
 
 namespace Cinema.Tests.UnitTests.ValidatorTests;
 

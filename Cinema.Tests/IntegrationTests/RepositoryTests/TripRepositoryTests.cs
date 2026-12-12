@@ -1,6 +1,6 @@
-using Cinema.DTOs;
-using Cinema.Models;
-using Cinema.Repositories;
+using Cinema.Api.DTOs;
+using Cinema.Api.Models;
+using Cinema.Api.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cinema.Tests.IntegrationTests.RepositoryTests;
