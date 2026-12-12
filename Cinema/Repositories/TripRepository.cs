@@ -21,12 +21,14 @@ public sealed class TripRepository(CinemaDbContext db) : ITripRepository
 
         if (after is not null)
         {
-            query = query.Where(tm =>
-                tm.t.WatchedAt < after.WatchedAt ||
-                (tm.t.WatchedAt == after.WatchedAt && tm.t.CreatedAt < after.CreatedAt) ||
-                (tm.t.WatchedAt == after.WatchedAt &&
-                    tm.t.CreatedAt == after.CreatedAt &&
-                    tm.t.Id.CompareTo(after.TripId) < 0));
+            query = query
+                .Where(tm => tm.t.WatchedAt <= after.WatchedAt)
+                .Where(tm =>
+                    tm.t.WatchedAt < after.WatchedAt ||
+                    (tm.t.WatchedAt == after.WatchedAt && tm.t.CreatedAt < after.CreatedAt) ||
+                    (tm.t.WatchedAt == after.WatchedAt &&
+                        tm.t.CreatedAt == after.CreatedAt &&
+                        tm.t.Id.CompareTo(after.TripId) < 0));
         }
 
         return await query
