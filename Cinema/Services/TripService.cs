@@ -1,5 +1,6 @@
 using Cinema.DTOs;
 using Cinema.Helpers;
+using Cinema.Models;
 using Cinema.Repositories;
 using Cinema.Settings;
 using Microsoft.Extensions.Options;
@@ -50,7 +51,33 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
         CreateTripRequest request,
         CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        var trip = new Trip
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            MovieId = request.MovieId,
+            WatchedAt = request.WatchedAt ?? DateTime.UtcNow,
+            CinemaName = request.CinemaName,
+            Format = request.Format,
+            PricePaid = request.PricePaid,
+            Notes = request.Notes,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var created = await _tripRepository.CreateTrip(trip, ct);
+
+        if (created is null) return null;
+
+        return new TripSummaryResponse(
+            created.Id,
+            created.MovieId,
+            created.Title,
+            BuildPosterUrl(created.PosterPath),
+            created.WatchedAt,
+            created.CinemaName,
+            created.Format,
+            created.PricePaid,
+            created.Notes);
     }
 
     public async Task<bool> DeleteTrip(Guid userId, Guid tripId, CancellationToken ct = default)
