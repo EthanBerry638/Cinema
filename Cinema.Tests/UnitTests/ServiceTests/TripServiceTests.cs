@@ -169,6 +169,60 @@ public sealed class TripServiceTests
     }
 
     [Fact]
+    public async Task GetTrip_ShouldReturnNull_WhenRepoReturnsNull()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var tripId = Guid.NewGuid();
+        _mockRepo.Setup(m => m.GetTrip(userId, tripId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TripSummary?)null);
+
+        var result = await _tripService.GetTrip(userId: userId, tripId: tripId, ct);
+
+        Assert.Null(result);
+        _mockRepo.Verify(m => m.GetTrip(userId, tripId, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldReturnTripWithFullPosterUrl_WhenRepoReturnsSummary()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var userId = Guid.NewGuid();
+        var movieId = Guid.NewGuid();
+        var tripId = Guid.NewGuid();
+        var watchedAt = new DateTime(2026, 11, 1, 19, 30, 0, DateTimeKind.Utc);
+        var summary = TestData.NewTripSummary(
+            title: "Dune: Part Two",
+            posterPath: "/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
+            watchedAt: watchedAt,
+            cinemaName: "Odeon Leicester Square",
+            format: Format.Dolby,
+            pricePaid: 18.50M,
+            notes: "Front row, great sound",
+            id: tripId,
+            movieId: movieId);
+        _mockRepo.Setup(m => m.GetTrip(userId, tripId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(summary);
+        var expected = new TripSummaryResponse(
+            summary.Id,
+            summary.MovieId,
+            summary.Title,
+            $"{PosterBaseUrl}{summary.PosterPath}",
+            summary.WatchedAt,
+            summary.CinemaName,
+            summary.Format,
+            summary.PricePaid,
+            summary.Notes);
+
+        var result = await _tripService.GetTrip(userId: userId, tripId: tripId, ct);
+
+        Assert.Equal(expected, result);
+        _mockRepo.Verify(m => m.GetTrip(userId, tripId, ct), Times.Once);
+    }
+
+    [Fact]
     public async Task CreateTrip_ShouldReturnTripWithFullPosterUrl_WhenRepoReturnsSummary()
     {
         using var cts = new CancellationTokenSource();

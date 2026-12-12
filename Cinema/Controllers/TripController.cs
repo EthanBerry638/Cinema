@@ -33,6 +33,22 @@ public sealed class TripController(TripService tripService) : ControllerBase
         return Ok(trips);
     }
 
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [HttpGet("{tripId}")]
+    public async Task<ActionResult<TripSummaryResponse>> GetTrip(Guid tripId, CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId))
+            return Challenge();
+
+        var trip = await _tripService.GetTrip(userId: userId, tripId: tripId, ct);
+
+        return trip is not null ? Ok(trip) : NotFound();
+    }
+
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -40,7 +56,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [HttpPost]
     public async Task<ActionResult<TripSummaryResponse>> CreateTrip(
-        [FromBody] CreateTripRequest request,
+        CreateTripRequest request,
         CancellationToken ct = default)
     {
         if (!TryGetUserId(out var userId))

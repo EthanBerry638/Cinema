@@ -233,6 +233,97 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task GetTrip_ShouldReturnNull_WhenNoTripFound()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        await fixture.Seed(
+            users: [user],
+            movies: [movie],
+            trips: [trip]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var result = await repository.GetTrip(userId: user.Id, tripId: Guid.NewGuid(), ct);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldReturnTrip_WhenTripFound()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var watchedAt = new DateTime(2026, 12, 12, 19, 30, 0, DateTimeKind.Utc);
+        var createdAt = new DateTime(2026, 12, 12, 20, 0, 0, DateTimeKind.Utc);
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie", "/poster.jpg");
+        var trip = TestData.NewTrip(
+            user.Id,
+            movie.Id,
+            watchedAt,
+            format: Format.Imax,
+            createdAt: createdAt,
+            pricePaid: 14.50M,
+            notes: "Great seats");
+        await fixture.Seed(
+            users: [user],
+            movies: [movie],
+            trips: [trip]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var result = await repository.GetTrip(userId: user.Id, tripId: trip.Id, ct);
+
+        Assert.NotNull(result);
+        Assert.Equal(trip.Id, result.Id);
+        Assert.Equal(movie.Id, result.MovieId);
+        Assert.Equal(movie.Title, result.Title);
+        Assert.Equal(movie.PosterPath, result.PosterPath);
+        Assert.Equal(trip.WatchedAt, result.WatchedAt);
+        Assert.Equal(trip.CinemaName, result.CinemaName);
+        Assert.Equal(trip.Format, result.Format);
+        Assert.Equal(trip.PricePaid, result.PricePaid);
+        Assert.Equal(trip.Notes, result.Notes);
+        Assert.Equal(trip.CreatedAt, result.CreatedAt);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldReturnNull_WhenTripBelongsToAnotherUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userWithTrip = TestData.NewUser();
+        var userWithoutTrip = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip = TestData.NewTrip(userWithTrip.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        await fixture.Seed(
+            users: [userWithTrip, userWithoutTrip],
+            movies: [movie],
+            trips: [trip]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var result = await repository.GetTrip(userId: userWithoutTrip.Id, tripId: trip.Id, ct);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldThrowOperationCanceled_WhenCancellationTokenIsCancelled()
+    {
+        var ct = new CancellationToken(canceled: true);
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => repository.GetTrip(userId: Guid.NewGuid(), tripId: Guid.NewGuid(), ct));
+    }
+
+    [Fact]
     public async Task CreateTrip_ShouldPersistTripAndReturnSummary_WhenMovieExists()
     {
         var ct = TestContext.Current.CancellationToken;

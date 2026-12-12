@@ -37,6 +37,13 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
         return new PagedResponse<TripSummaryResponse>(items, true, nextCursor);
     }
 
+    public async Task<TripSummaryResponse?> GetTrip(Guid userId, Guid tripId, CancellationToken ct = default)
+    {
+        var trip = await _tripRepository.GetTrip(userId: userId, tripId: tripId, ct);
+
+        return trip is not null ? ToResponse(trip) : null;
+    }
+
     public async Task<TripSummaryResponse?> CreateTrip(
         Guid userId,
         CreateTripRequest request,
@@ -58,9 +65,7 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
 
         var created = await _tripRepository.CreateTrip(trip, ct);
 
-        if (created is null) return null;
-
-        return ToResponse(created);
+        return created is not null ? ToResponse(created) : null;
     }
 
     public async Task<bool> DeleteTrip(Guid userId, Guid tripId, CancellationToken ct = default)
