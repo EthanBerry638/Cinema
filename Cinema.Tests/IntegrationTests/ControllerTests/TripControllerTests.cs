@@ -19,7 +19,8 @@ using Moq;
 
 namespace Cinema.Tests.IntegrationTests.ControllerTests;
 
-public sealed class TripControllerTests : IAsyncDisposable
+public sealed class TripControllerTests(PostgresFixture fixture, CinemaApiFactory factory)
+    : IClassFixture<CinemaApiFactory>
 {
     private const string MyTripsUrl = "/api/me/trips";
     private const string TripsUrl = "/api/trips";
@@ -37,19 +38,6 @@ public sealed class TripControllerTests : IAsyncDisposable
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly PostgresFixture _fixture;
-    private readonly CinemaApiFactory _baseFactory;
-    private readonly WebApplicationFactory<Program> _factory;
-
-    public TripControllerTests(PostgresFixture fixture)
-    {
-        _fixture = fixture;
-        _baseFactory = new CinemaApiFactory(fixture);
-        _factory = _baseFactory.WithWebHostBuilder(b =>
-            b.ConfigureTestServices(s => s.Configure<TripRateLimitSettings>(o =>
-                o.PermitLimit = TestRateLimit)));
-    }
-
     [Fact]
     public async Task MyTrips_ShouldReturn200WithTripsNewestFirst_WhenUserHasTrips()
     {
@@ -60,7 +48,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         var olderTrip = TestData.NewTrip(user.Id, firstMovie.Id, DateTime.UtcNow.AddDays(-7), Format.Dolby);
         var newerTrip = TestData.NewTrip(user.Id, secondMovie.Id, DateTime.UtcNow.AddDays(-1), Format.FourDx);
         var someoneElsesTrip = TestData.NewTrip(otherUser.Id, firstMovie.Id, DateTime.UtcNow);
-        await _fixture.Seed(
+        await fixture.Seed(
             users: [user, otherUser],
             movies: [firstMovie, secondMovie],
             trips: [olderTrip, newerTrip, someoneElsesTrip]);
@@ -84,7 +72,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         var user = TestData.NewUser();
         var otherUser = TestData.NewUser();
         var movie = TestData.NewMovie("Test Movie Title");
-        await _fixture.Seed(
+        await fixture.Seed(
             users: [user, otherUser],
             movies: [movie],
             trips: [TestData.NewTrip(otherUser.Id, movie.Id, DateTime.UtcNow)]);
@@ -107,8 +95,9 @@ public sealed class TripControllerTests : IAsyncDisposable
     [Fact]
     public async Task MyTrips_ShouldIsolateRateLimitPerUser()
     {
-        using var greedy = CreateClientFor(Guid.NewGuid());
-        using var other = CreateClientFor(Guid.NewGuid());
+        await using var rateLimitedFactory = CreateRateLimitedFactory();
+        using var greedy = CreateClientFor(Guid.NewGuid(), rateLimitedFactory);
+        using var other = CreateClientFor(Guid.NewGuid(), rateLimitedFactory);
 
         for (var i = 0; i < TestRateLimit; i++)
         {
@@ -128,7 +117,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         var user = TestData.NewUser();
         var movie = TestData.NewMovie("Movie");
         var trip = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-7), Format.Dolby);
-        await _fixture.Seed(users: [user], movies: [movie], trips: [trip]);
+        await fixture.Seed(users: [user], movies: [movie], trips: [trip]);
 
         using var client = CreateClientFor(user.Id);
 
@@ -147,9 +136,9 @@ public sealed class TripControllerTests : IAsyncDisposable
         throwingRepo.Setup(r => r.MyTrips(
                 It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<TripCursor?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception());
-        using var client = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
-            s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object))).CreateClient();
-        client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, Guid.NewGuid().ToString());
+        await using var throwingFactory = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object)));
+        using var client = CreateClientFor(Guid.NewGuid(), throwingFactory);
 
         using var response = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
 
@@ -171,9 +160,9 @@ public sealed class TripControllerTests : IAsyncDisposable
         throwingRepo.Setup(r => r.MyTrips(
                 It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<TripCursor?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception(exceptionMessage));
-        using var client = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
-            s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object))).CreateClient();
-        client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, Guid.NewGuid().ToString());
+        await using var throwingFactory = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.RemoveAll<ITripRepository>().AddScoped(_ => throwingRepo.Object)));
+        using var client = CreateClientFor(Guid.NewGuid(), throwingFactory);
 
         using var response = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
 
@@ -195,7 +184,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         var trip3 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-3));
         var trip4 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-4));
         var trip5 = TestData.NewTrip(user.Id, movie.Id, DateTime.UtcNow.AddDays(-5));
-        await _fixture.Seed(
+        await fixture.Seed(
             users: [user],
             movies: [movie],
             trips: [trip3, trip1, trip5, trip2, trip4]);
@@ -279,7 +268,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         var watchedAt = new DateTime(2026, 12, 12, 19, 30, 0, DateTimeKind.Utc);
         var user = TestData.NewUser();
         var movie = TestData.NewMovie("Dune: Part Two", "/poster.jpg");
-        await _fixture.Seed(
+        await fixture.Seed(
             users: [user],
             movies: [movie]);
         var request = new CreateTripRequest(
@@ -289,7 +278,7 @@ public sealed class TripControllerTests : IAsyncDisposable
             WatchedAt: watchedAt,
             PricePaid: 14.50M,
             Notes: "Great seats");
-        var posterBaseUrl = _factory.Services.GetRequiredService<IOptions<TmdbSettings>>().Value.PosterBaseUrl;
+        var posterBaseUrl = factory.Services.GetRequiredService<IOptions<TmdbSettings>>().Value.PosterBaseUrl;
 
         using var client = CreateClientFor(user.Id);
 
@@ -315,7 +304,7 @@ public sealed class TripControllerTests : IAsyncDisposable
                 request.Notes),
             created);
 
-        await using var verifyDb = _fixture.CreateDbContext();
+        await using var verifyDb = fixture.CreateDbContext();
         var saved = await verifyDb.Trips.SingleOrDefaultAsync(t => t.Id == created.Id, ct);
         Assert.NotNull(saved);
         Assert.Equal(user.Id, saved.UserId);
@@ -327,7 +316,7 @@ public sealed class TripControllerTests : IAsyncDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         var user = TestData.NewUser();
-        await _fixture.Seed(users: [user]);
+        await fixture.Seed(users: [user]);
         var request = TestData.NewCreateTripRequest();
 
         using var client = CreateClientFor(user.Id);
@@ -335,7 +324,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         using var response = await client.PostAsJsonAsync(TripsUrl, request, JsonOptions, ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        await using var verifyDb = _fixture.CreateDbContext();
+        await using var verifyDb = fixture.CreateDbContext();
         Assert.False(await verifyDb.Trips.AnyAsync(t => t.UserId == user.Id, ct));
     }
 
@@ -368,7 +357,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         var tripToDelete = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow);
         var otherUser1Trip = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
         var user2Trip = TestData.NewTrip(user2.Id, movie.Id, DateTime.UtcNow);
-        await _fixture.Seed(
+        await fixture.Seed(
             users: [user1, user2],
             movies: [movie],
             trips: [tripToDelete, otherUser1Trip, user2Trip]);
@@ -378,7 +367,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         using var response = await client.DeleteAsync($"{TripsUrl}/{tripToDelete.Id}", ct);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        await using var verifyDb = _fixture.CreateDbContext();
+        await using var verifyDb = fixture.CreateDbContext();
         Assert.False(await verifyDb.Trips.AnyAsync(t => t.Id == tripToDelete.Id, ct));
         Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == otherUser1Trip.Id, ct));
         Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == user2Trip.Id, ct));
@@ -403,7 +392,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         var userWithoutTrip = TestData.NewUser();
         var movie = TestData.NewMovie("Test Movie");
         var trip = TestData.NewTrip(userWithTrip.Id, movie.Id, DateTime.UtcNow);
-        await _fixture.Seed(
+        await fixture.Seed(
             users: [userWithTrip, userWithoutTrip],
             movies: [movie],
             trips: [trip]);
@@ -413,7 +402,7 @@ public sealed class TripControllerTests : IAsyncDisposable
         using var response = await client.DeleteAsync($"{TripsUrl}/{trip.Id}", ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        await using var verifyDb = _fixture.CreateDbContext();
+        await using var verifyDb = fixture.CreateDbContext();
         Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == trip.Id, ct));
     }
 
@@ -440,7 +429,7 @@ public sealed class TripControllerTests : IAsyncDisposable
     public async Task TripEndpoints_ShouldReturn401_WhenNotAuthenticated(string method, string path)
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = factory.CreateClient();
 
         using var response = await Send(client, method, path, ct);
 
@@ -452,7 +441,7 @@ public sealed class TripControllerTests : IAsyncDisposable
     public async Task TripEndpoints_ShouldReturn401_WhenUserDoesNotHaveAnId(string method, string path)
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, "not a guid");
 
         using var response = await Send(client, method, path, ct);
@@ -465,7 +454,8 @@ public sealed class TripControllerTests : IAsyncDisposable
     public async Task TripEndpoints_ShouldReturn429_WhenRateLimitExceeded(string method, string path)
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = CreateClientFor(Guid.NewGuid());
+        await using var rateLimitedFactory = CreateRateLimitedFactory();
+        using var client = CreateClientFor(Guid.NewGuid(), rateLimitedFactory);
 
         for (var i = 0; i < TestRateLimit; i++)
         {
@@ -477,14 +467,16 @@ public sealed class TripControllerTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 
-    public ValueTask DisposeAsync() => _baseFactory.DisposeAsync();
-
-    private HttpClient CreateClientFor(Guid userId)
+    private HttpClient CreateClientFor(Guid userId, WebApplicationFactory<Program>? customFactory = null)
     {
-        var client = _factory.CreateClient();
+        var client = (customFactory ?? factory).CreateClient();
         client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, userId.ToString());
         return client;
     }
+
+    private WebApplicationFactory<Program> CreateRateLimitedFactory() =>
+        factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.Configure<TripRateLimitSettings>(o => o.PermitLimit = TestRateLimit)));
 
     private static async Task<HttpResponseMessage> Send(
         HttpClient client,
