@@ -39,7 +39,9 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
 
     public async Task<TripSummaryResponse?> GetTrip(Guid userId, Guid tripId, CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        var trip = await _tripRepository.GetTrip(userId: userId, tripId: tripId, ct);
+
+        return trip is not null ? ToResponse(trip) : null;
     }
 
     public async Task<TripSummaryResponse?> CreateTrip(
