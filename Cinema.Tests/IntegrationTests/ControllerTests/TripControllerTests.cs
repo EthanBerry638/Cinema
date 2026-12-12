@@ -343,7 +343,7 @@ public sealed class TripControllerTests : IAsyncDisposable
     public async Task CreateTrip_ShouldReturn400ValidationProblem_WhenRequestIsInvalid()
     {
         var ct = TestContext.Current.CancellationToken;
-        var request = TestData.NewCreateTripRequest() with { CinemaName = "" };
+        var request = TestData.NewCreateTripRequest() with { PricePaid = -1 };
         using var client = CreateClientFor(Guid.NewGuid());
 
         using var response = await client.PostAsJsonAsync(TripsUrl, request, JsonOptions, ct);
@@ -355,7 +355,7 @@ public sealed class TripControllerTests : IAsyncDisposable
 
         Assert.NotNull(problem);
         Assert.Equal(400, problem.Status);
-        Assert.Contains(nameof(CreateTripRequest.CinemaName), problem.Errors.Keys);
+        Assert.Contains(nameof(CreateTripRequest.PricePaid), problem.Errors.Keys);
     }
 
     [Fact]
