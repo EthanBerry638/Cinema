@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace Cinema.Tests.IntegrationTests.ControllerTests;
@@ -23,6 +24,13 @@ public sealed class TripControllerTests : IAsyncDisposable
     private const string MyTripsUrl = "/api/me/trips";
     private const string TripsUrl = "/api/trips";
     private const int TestRateLimit = 3;
+
+    public static TheoryData<string, string> TripEndpoints =>
+    [
+        ("GET", MyTripsUrl),
+        ("POST", TripsUrl),
+        ("DELETE", $"{TripsUrl}/11111111-1111-1111-1111-111111111111")
+    ];
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -97,31 +105,6 @@ public sealed class TripControllerTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task MyTrips_ShouldReturn401_WhenNotAuthenticated()
-    {
-        using var client = _factory.CreateClient();
-
-        using var response = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task MyTrips_ShouldReturn429_WhenRateLimitExceeded()
-    {
-        using var client = CreateClientFor(Guid.NewGuid());
-
-        for (var i = 0; i < TestRateLimit; i++)
-        {
-            using var response = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
-            Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
-        }
-
-        using var limited = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-    }
-
-    [Fact]
     public async Task MyTrips_ShouldIsolateRateLimitPerUser()
     {
         using var greedy = CreateClientFor(Guid.NewGuid());
@@ -137,17 +120,6 @@ public sealed class TripControllerTests : IAsyncDisposable
 
         using var response = await other.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
         Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task MyTrips_ShouldReturn401_WhenUserDoesNotHaveAnId()
-    {
-        using var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, "not a guid");
-
-        using var response = await client.GetAsync(MyTripsUrl, TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -301,6 +273,92 @@ public sealed class TripControllerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task CreateTrip_ShouldReturn201WithLocationAndPersistTrip_WhenRequestIsValid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var watchedAt = new DateTime(2026, 12, 12, 19, 30, 0, DateTimeKind.Utc);
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Dune: Part Two", "/poster.jpg");
+        await _fixture.Seed(
+            users: [user],
+            movies: [movie]);
+        var request = new CreateTripRequest(
+            MovieId: movie.Id,
+            CinemaName: "Odeon Leicester Square",
+            Format: Format.Imax,
+            WatchedAt: watchedAt,
+            PricePaid: 14.50M,
+            Notes: "Great seats");
+        var posterBaseUrl = _factory.Services.GetRequiredService<IOptions<TmdbSettings>>().Value.PosterBaseUrl;
+
+        using var client = CreateClientFor(user.Id);
+
+        using var response = await client.PostAsJsonAsync(TripsUrl, request, JsonOptions, ct);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var created = await response.Content.ReadFromJsonAsync<TripSummaryResponse>(JsonOptions, ct);
+
+        Assert.NotNull(created);
+        Assert.NotEqual(Guid.Empty, created.Id);
+        Assert.Equal($"{TripsUrl}/{created.Id}", response.Headers.Location?.ToString());
+        Assert.Equal(
+            new TripSummaryResponse(
+                created.Id,
+                movie.Id,
+                movie.Title,
+                $"{posterBaseUrl}{movie.PosterPath}",
+                watchedAt,
+                request.CinemaName,
+                request.Format,
+                request.PricePaid,
+                request.Notes),
+            created);
+
+        await using var verifyDb = _fixture.CreateDbContext();
+        var saved = await verifyDb.Trips.SingleOrDefaultAsync(t => t.Id == created.Id, ct);
+        Assert.NotNull(saved);
+        Assert.Equal(user.Id, saved.UserId);
+        Assert.Equal(movie.Id, saved.MovieId);
+    }
+
+    [Fact]
+    public async Task CreateTrip_ShouldReturn404_WhenMovieDoesNotExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = TestData.NewUser();
+        await _fixture.Seed(users: [user]);
+        var request = TestData.NewCreateTripRequest();
+
+        using var client = CreateClientFor(user.Id);
+
+        using var response = await client.PostAsJsonAsync(TripsUrl, request, JsonOptions, ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await using var verifyDb = _fixture.CreateDbContext();
+        Assert.False(await verifyDb.Trips.AnyAsync(t => t.UserId == user.Id, ct));
+    }
+
+    [Fact]
+    public async Task CreateTrip_ShouldReturn400ValidationProblem_WhenRequestIsInvalid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var request = TestData.NewCreateTripRequest() with { PricePaid = -1 };
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        using var response = await client.PostAsJsonAsync(TripsUrl, request, JsonOptions, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains(nameof(CreateTripRequest.PricePaid), problem.Errors.Keys);
+    }
+
+    [Fact]
     public async Task DeleteTrip_ShouldReturn204AndDeleteOnlyTargetTrip_WhenTripExistsForUser()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -377,42 +435,45 @@ public sealed class TripControllerTests : IAsyncDisposable
         Assert.Contains("tripId", problem.Errors.Keys);
     }
 
-    [Fact]
-    public async Task DeleteTrip_ShouldReturn401_WhenNotAuthenticated()
+    [Theory]
+    [MemberData(nameof(TripEndpoints))]
+    public async Task TripEndpoints_ShouldReturn401_WhenNotAuthenticated(string method, string path)
     {
+        var ct = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
 
-        using var response = await client.DeleteAsync(
-            $"{TripsUrl}/{Guid.NewGuid()}", TestContext.Current.CancellationToken);
+        using var response = await Send(client, method, path, ct);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task DeleteTrip_ShouldReturn401_WhenUserDoesNotHaveAnId()
+    [Theory]
+    [MemberData(nameof(TripEndpoints))]
+    public async Task TripEndpoints_ShouldReturn401_WhenUserDoesNotHaveAnId(string method, string path)
     {
+        var ct = TestContext.Current.CancellationToken;
         using var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, "not a guid");
 
-        using var response = await client.DeleteAsync(
-            $"{TripsUrl}/{Guid.NewGuid()}", TestContext.Current.CancellationToken);
+        using var response = await Send(client, method, path, ct);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task DeleteTrip_ShouldReturn429_WhenRateLimitExceeded()
+    [Theory]
+    [MemberData(nameof(TripEndpoints))]
+    public async Task TripEndpoints_ShouldReturn429_WhenRateLimitExceeded(string method, string path)
     {
         var ct = TestContext.Current.CancellationToken;
         using var client = CreateClientFor(Guid.NewGuid());
 
         for (var i = 0; i < TestRateLimit; i++)
         {
-            using var response = await client.DeleteAsync($"{TripsUrl}/{Guid.NewGuid()}", ct);
+            using var response = await Send(client, method, path, ct);
             Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode);
         }
 
-        using var limited = await client.DeleteAsync($"{TripsUrl}/{Guid.NewGuid()}", ct);
+        using var limited = await Send(client, method, path, ct);
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
 
@@ -423,5 +484,18 @@ public sealed class TripControllerTests : IAsyncDisposable
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, userId.ToString());
         return client;
+    }
+
+    private static async Task<HttpResponseMessage> Send(
+        HttpClient client,
+        string method,
+        string path,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (method == "POST")
+            request.Content = JsonContent.Create(TestData.NewCreateTripRequest(), options: JsonOptions);
+
+        return await client.SendAsync(request, ct);
     }
 }

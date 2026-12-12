@@ -1,5 +1,6 @@
 using Cinema.DTOs;
 using Cinema.Helpers;
+using Cinema.Models;
 using Cinema.Repositories;
 using Cinema.Settings;
 using Microsoft.Extensions.Options;
@@ -25,16 +26,7 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
 
         var items = trips
             .Take(limit)
-            .Select(t => new TripSummaryResponse(
-                t.Id,
-                t.MovieId,
-                t.Title,
-                BuildPosterUrl(t.PosterPath),
-                t.WatchedAt,
-                t.CinemaName,
-                t.Format,
-                t.PricePaid,
-                t.Notes))
+            .Select(ToResponse)
             .ToList();
 
         if (!hasMore)
@@ -45,10 +37,48 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
         return new PagedResponse<TripSummaryResponse>(items, true, nextCursor);
     }
 
+    public async Task<TripSummaryResponse?> CreateTrip(
+        Guid userId,
+        CreateTripRequest request,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var trip = new Trip
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            MovieId = request.MovieId,
+            WatchedAt = request.WatchedAt ?? now,
+            CinemaName = request.CinemaName,
+            Format = request.Format,
+            PricePaid = request.PricePaid,
+            Notes = request.Notes,
+            CreatedAt = now
+        };
+
+        var created = await _tripRepository.CreateTrip(trip, ct);
+
+        if (created is null) return null;
+
+        return ToResponse(created);
+    }
+
     public async Task<bool> DeleteTrip(Guid userId, Guid tripId, CancellationToken ct = default)
     {
         return await _tripRepository.DeleteTrip(userId: userId, tripId: tripId, ct);
     }
+
+    private TripSummaryResponse ToResponse(TripSummary trip) =>
+        new(
+            trip.Id,
+            trip.MovieId,
+            trip.Title,
+            BuildPosterUrl(trip.PosterPath),
+            trip.WatchedAt,
+            trip.CinemaName,
+            trip.Format,
+            trip.PricePaid,
+            trip.Notes);
 
     private string? BuildPosterUrl(string? posterPath) =>
         string.IsNullOrWhiteSpace(posterPath)
