@@ -232,7 +232,7 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
         Assert.Empty(secondPage);
     }
 
-        [Fact]
+    [Fact]
     public async Task CreateTrip_ShouldPersistTripAndReturnSummary_WhenMovieExists()
     {
         var ct = TestContext.Current.CancellationToken;
