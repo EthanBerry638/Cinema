@@ -232,80 +232,7 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
         Assert.Empty(secondPage);
     }
 
-    [Fact]
-    public async Task DeleteTrip_ShouldReturnFalse_WhenTripDoesNotExist()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = fixture.CreateDbContext();
-        var repository = new TripRepository(db);
-
-        var result = await repository.DeleteTrip(userId: Guid.NewGuid(), tripId: Guid.NewGuid(), ct);
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public async Task DeleteTrip_ShouldReturnFalse_WhenTripBelongsToAnotherUser()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var userWithTrip = TestData.NewUser();
-        var userWithoutTrip = TestData.NewUser();
-        var movie = TestData.NewMovie("Test Movie");
-        var trip = TestData.NewTrip(userWithTrip.Id, movie.Id, DateTime.UtcNow);
-        await fixture.Seed(
-            users: [userWithTrip, userWithoutTrip],
-            movies: [movie],
-            trips: [trip]);
-
-        await using var db = fixture.CreateDbContext();
-        var repository = new TripRepository(db);
-
-        var result = await repository.DeleteTrip(userId: userWithoutTrip.Id, tripId: trip.Id, ct);
-
-        Assert.False(result);
-        await using var verifyDb = fixture.CreateDbContext();
-        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == trip.Id, ct));
-    }
-
-    [Fact]
-    public async Task DeleteTrip_ShouldDeleteOnlyTargetTripAndReturnTrue_WhenTripExistsForUser()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var user1 = TestData.NewUser();
-        var user2 = TestData.NewUser();
-        var movie = TestData.NewMovie("Test Movie");
-        var tripToDelete = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow);
-        var otherUser1Trip = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
-        var user2Trip = TestData.NewTrip(user2.Id, movie.Id, DateTime.UtcNow);
-        await fixture.Seed(
-            users: [user1, user2],
-            movies: [movie],
-            trips: [tripToDelete, otherUser1Trip, user2Trip]);
-
-        await using var db = fixture.CreateDbContext();
-        var repository = new TripRepository(db);
-
-        var result = await repository.DeleteTrip(userId: user1.Id, tripId: tripToDelete.Id, ct);
-
-        Assert.True(result);
-        await using var verifyDb = fixture.CreateDbContext();
-        Assert.False(await verifyDb.Trips.AnyAsync(t => t.Id == tripToDelete.Id, ct));
-        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == otherUser1Trip.Id, ct));
-        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == user2Trip.Id, ct));
-    }
-
-    [Fact]
-    public async Task DeleteTrip_ShouldThrowOperationCanceled_WhenCancellationTokenIsCancelled()
-    {
-        var ct = new CancellationToken(canceled: true);
-        await using var db = fixture.CreateDbContext();
-        var repository = new TripRepository(db);
-
-        await Assert.ThrowsAsync<OperationCanceledException>(
-            () => repository.DeleteTrip(userId: Guid.NewGuid(), tripId: Guid.NewGuid(), ct));
-    }
-
-    [Fact]
+        [Fact]
     public async Task CreateTrip_ShouldPersistTripAndReturnSummary_WhenMovieExists()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -383,5 +310,78 @@ public sealed class TripRepositoryTests(PostgresFixture fixture)
 
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => repository.CreateTrip(trip, ct));
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturnFalse_WhenTripDoesNotExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var result = await repository.DeleteTrip(userId: Guid.NewGuid(), tripId: Guid.NewGuid(), ct);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldReturnFalse_WhenTripBelongsToAnotherUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userWithTrip = TestData.NewUser();
+        var userWithoutTrip = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip = TestData.NewTrip(userWithTrip.Id, movie.Id, DateTime.UtcNow);
+        await fixture.Seed(
+            users: [userWithTrip, userWithoutTrip],
+            movies: [movie],
+            trips: [trip]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var result = await repository.DeleteTrip(userId: userWithoutTrip.Id, tripId: trip.Id, ct);
+
+        Assert.False(result);
+        await using var verifyDb = fixture.CreateDbContext();
+        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == trip.Id, ct));
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldDeleteOnlyTargetTripAndReturnTrue_WhenTripExistsForUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user1 = TestData.NewUser();
+        var user2 = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var tripToDelete = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow);
+        var otherUser1Trip = TestData.NewTrip(user1.Id, movie.Id, DateTime.UtcNow.AddDays(-1));
+        var user2Trip = TestData.NewTrip(user2.Id, movie.Id, DateTime.UtcNow);
+        await fixture.Seed(
+            users: [user1, user2],
+            movies: [movie],
+            trips: [tripToDelete, otherUser1Trip, user2Trip]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        var result = await repository.DeleteTrip(userId: user1.Id, tripId: tripToDelete.Id, ct);
+
+        Assert.True(result);
+        await using var verifyDb = fixture.CreateDbContext();
+        Assert.False(await verifyDb.Trips.AnyAsync(t => t.Id == tripToDelete.Id, ct));
+        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == otherUser1Trip.Id, ct));
+        Assert.True(await verifyDb.Trips.AnyAsync(t => t.Id == user2Trip.Id, ct));
+    }
+
+    [Fact]
+    public async Task DeleteTrip_ShouldThrowOperationCanceled_WhenCancellationTokenIsCancelled()
+    {
+        var ct = new CancellationToken(canceled: true);
+        await using var db = fixture.CreateDbContext();
+        var repository = new TripRepository(db);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => repository.DeleteTrip(userId: Guid.NewGuid(), tripId: Guid.NewGuid(), ct));
     }
 }
