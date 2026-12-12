@@ -33,6 +33,11 @@ public sealed class TripController(TripService tripService) : ControllerBase
         return Ok(trips);
     }
 
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [HttpPost]
     public async Task<ActionResult<TripSummaryResponse>> CreateTrip(
         [FromBody] CreateTripRequest request,
