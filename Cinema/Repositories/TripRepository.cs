@@ -1,5 +1,6 @@
 using Cinema.Data;
 using Cinema.DTOs;
+using Cinema.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cinema.Repositories;
@@ -45,6 +46,11 @@ public sealed class TripRepository(CinemaDbContext db) : ITripRepository
                 tm.t.Notes,
                 tm.t.CreatedAt))
             .ToListAsync(cancellationToken: ct);
+    }
+
+    public async Task<TripSummary?> CreateTrip(Trip trip, CancellationToken ct)
+    {
+        throw new NotImplementedException();
     }
 
     public async Task<bool> DeleteTrip(Guid userId, Guid tripId, CancellationToken ct)
