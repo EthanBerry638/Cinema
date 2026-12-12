@@ -33,6 +33,14 @@ public sealed class TripController(TripService tripService) : ControllerBase
         return Ok(trips);
     }
 
+    [HttpPost]
+    public async Task<ActionResult<TripSummaryResponse>> CreateTrip(
+        [FromBody] CreateTripRequest request,
+        CancellationToken ct = default)
+    {
+        throw new NotImplementedException();
+    }
+
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
