@@ -37,6 +37,11 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
         return new PagedResponse<TripSummaryResponse>(items, true, nextCursor);
     }
 
+    public async Task<TripSummaryResponse?> GetTrip(Guid userId, Guid tripId, CancellationToken ct = default)
+    {
+        throw new NotImplementedException();
+    }
+
     public async Task<TripSummaryResponse?> CreateTrip(
         Guid userId,
         CreateTripRequest request,
