@@ -28,7 +28,7 @@ public sealed class CreateTripRequestValidatorTests
     [Fact]
     public void Validate_ShouldBeValid_WhenOnlyRequiredFieldsAreProvided()
     {
-        var request = NewValidRequest();
+        var request = TestData.NewCreateTripRequest();
 
         var result = _validator.Validate(request);
 
@@ -54,7 +54,7 @@ public sealed class CreateTripRequestValidatorTests
     [Fact]
     public void Validate_ShouldFail_WhenMovieIdIsEmpty()
     {
-        var request = NewValidRequest() with { MovieId = Guid.Empty };
+        var request = TestData.NewCreateTripRequest() with { MovieId = Guid.Empty };
 
         var result = _validator.Validate(request);
 
@@ -68,7 +68,7 @@ public sealed class CreateTripRequestValidatorTests
     [InlineData("   ")]
     public void Validate_ShouldFail_WhenCinemaNameIsEmptyOrWhitespace(string cinemaName)
     {
-        var request = NewValidRequest() with { CinemaName = cinemaName };
+        var request = TestData.NewCreateTripRequest() with { CinemaName = cinemaName };
 
         var result = _validator.Validate(request);
 
@@ -80,7 +80,7 @@ public sealed class CreateTripRequestValidatorTests
     [Fact]
     public void Validate_ShouldFail_WhenCinemaNameExceedsMaxLength()
     {
-        var request = NewValidRequest() with
+        var request = TestData.NewCreateTripRequest() with
         {
             CinemaName = new string('a', Trip.CinemaNameMaxLength + 1)
         };
@@ -97,7 +97,7 @@ public sealed class CreateTripRequestValidatorTests
     [InlineData((Format)999)]
     public void Validate_ShouldFail_WhenFormatIsInvalid(Format format)
     {
-        var request = NewValidRequest() with { Format = format };
+        var request = TestData.NewCreateTripRequest() with { Format = format };
 
         var result = _validator.Validate(request);
 
@@ -111,7 +111,7 @@ public sealed class CreateTripRequestValidatorTests
     [InlineData(DateTimeKind.Local)]
     public void Validate_ShouldFail_WhenWatchedAtIsNotUtc(DateTimeKind kind)
     {
-        var request = NewValidRequest() with
+        var request = TestData.NewCreateTripRequest() with
         {
             WatchedAt = new DateTime(2026, 12, 12, 19, 30, 0, kind)
         };
@@ -127,7 +127,7 @@ public sealed class CreateTripRequestValidatorTests
     [MemberData(nameof(ValidPrices))]
     public void Validate_ShouldBeValid_WhenPricePaidIsValid(decimal pricePaid)
     {
-        var request = NewValidRequest() with { PricePaid = pricePaid };
+        var request = TestData.NewCreateTripRequest() with { PricePaid = pricePaid };
 
         var result = _validator.Validate(request);
 
@@ -138,7 +138,7 @@ public sealed class CreateTripRequestValidatorTests
     [MemberData(nameof(InvalidPrices))]
     public void Validate_ShouldFail_WhenPricePaidIsInvalid(decimal pricePaid)
     {
-        var request = NewValidRequest() with { PricePaid = pricePaid };
+        var request = TestData.NewCreateTripRequest() with { PricePaid = pricePaid };
 
         var result = _validator.Validate(request);
 
@@ -150,7 +150,7 @@ public sealed class CreateTripRequestValidatorTests
     [Fact]
     public void Validate_ShouldFail_WhenNotesExceedsMaxLength()
     {
-        var request = NewValidRequest() with
+        var request = TestData.NewCreateTripRequest() with
         {
             Notes = new string('n', Trip.NotesMaxLength + 1)
         };
@@ -161,10 +161,4 @@ public sealed class CreateTripRequestValidatorTests
         var error = Assert.Single(result.Errors);
         Assert.Equal(nameof(CreateTripRequest.Notes), error.PropertyName);
     }
-
-    private static CreateTripRequest NewValidRequest() =>
-        new(
-            MovieId: Guid.NewGuid(),
-            CinemaName: "Odeon Leicester Square",
-            Format: Format.Standard);
 }

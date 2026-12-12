@@ -61,4 +61,18 @@ public static class TestData
             pricePaid,
             notes,
             createdAt ?? DateTime.UtcNow);
+
+    public static CreateTripRequest NewCreateTripRequest(
+        Guid? movieId = null,
+        string cinemaName = "Odeon Leicester Square",
+        Format format = Format.Standard,
+        DateTime? watchedAt = null,
+        decimal? pricePaid = null,
+        string? notes = null) => new(
+            movieId ?? Guid.NewGuid(),
+            cinemaName,
+            format,
+            watchedAt,
+            pricePaid,
+            notes);
 }
