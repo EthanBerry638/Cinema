@@ -60,7 +60,12 @@ public sealed class TripController(TripService tripService) : ControllerBase
         UpdateTripRequest request,
         CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        if (!TryGetUserId(out var userId))
+            return Challenge();
+
+        var updated = await _tripService.UpdateTrip(userId: userId, tripId: tripId, request, ct);
+
+        return updated is not null ? Ok(updated) : NotFound();
     }
 
     [ProducesResponseType(StatusCodes.Status201Created)]
