@@ -44,7 +44,7 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
         return trip is not null ? ToResponse(trip) : null;
     }
 
-    Task<TripSummaryResponse?> UpdateTrip(
+    public async Task<TripSummaryResponse?> UpdateTrip(
         Guid userId,
         Guid tripId,
         UpdateTripRequest request,
