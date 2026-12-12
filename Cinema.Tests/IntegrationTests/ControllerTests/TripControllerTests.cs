@@ -29,6 +29,7 @@ public sealed class TripControllerTests(PostgresFixture fixture, CinemaApiFactor
     public static TheoryData<string, string> TripEndpoints =>
     [
         ("GET", MyTripsUrl),
+        ("GET", $"{TripsUrl}/11111111-1111-1111-1111-111111111111"),
         ("POST", TripsUrl),
         ("DELETE", $"{TripsUrl}/11111111-1111-1111-1111-111111111111")
     ];
@@ -259,6 +260,97 @@ public sealed class TripControllerTests(PostgresFixture fixture, CinemaApiFactor
         Assert.NotNull(problem);
         Assert.Equal(400, problem.Status);
         Assert.Contains(nameof(MyTripsRequest.Cursor), problem.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldReturn200WithTrip_WhenTripExistsForUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var watchedAt = new DateTime(2026, 12, 12, 19, 30, 0, DateTimeKind.Utc);
+        var user = TestData.NewUser();
+        var movie = TestData.NewMovie("Dune: Part Two", "/poster.jpg");
+        var trip = TestData.NewTrip(
+            user.Id,
+            movie.Id,
+            watchedAt,
+            format: Format.Imax,
+            pricePaid: 14.50M,
+            notes: "Great seats");
+        await fixture.Seed(
+            users: [user],
+            movies: [movie],
+            trips: [trip]);
+        var posterBaseUrl = factory.Services.GetRequiredService<IOptions<TmdbSettings>>().Value.PosterBaseUrl;
+
+        using var client = CreateClientFor(user.Id);
+
+        using var response = await client.GetAsync($"{TripsUrl}/{trip.Id}", ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<TripSummaryResponse>(JsonOptions, ct);
+
+        Assert.Equal(
+            new TripSummaryResponse(
+                trip.Id,
+                movie.Id,
+                movie.Title,
+                $"{posterBaseUrl}{movie.PosterPath}",
+                watchedAt,
+                trip.CinemaName,
+                trip.Format,
+                trip.PricePaid,
+                trip.Notes),
+            result);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldReturn404_WhenTripDoesNotExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        using var response = await client.GetAsync($"{TripsUrl}/{Guid.NewGuid()}", ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldReturn404_WhenTripBelongsToAnotherUser()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userWithTrip = TestData.NewUser();
+        var userWithoutTrip = TestData.NewUser();
+        var movie = TestData.NewMovie("Test Movie");
+        var trip = TestData.NewTrip(userWithTrip.Id, movie.Id, DateTime.UtcNow);
+        await fixture.Seed(
+            users: [userWithTrip, userWithoutTrip],
+            movies: [movie],
+            trips: [trip]);
+
+        using var client = CreateClientFor(userWithoutTrip.Id);
+
+        using var response = await client.GetAsync($"{TripsUrl}/{trip.Id}", ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetTrip_ShouldReturn400ValidationProblem_WhenIdIsNotAGuid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = CreateClientFor(Guid.NewGuid());
+
+        using var response = await client.GetAsync($"{TripsUrl}/not-a-guid", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains("tripId", problem.Errors.Keys);
     }
 
     [Fact]
