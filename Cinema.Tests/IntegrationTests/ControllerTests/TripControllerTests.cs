@@ -382,7 +382,7 @@ public sealed class TripControllerTests(PostgresFixture fixture, CinemaApiFactor
 
         Assert.NotNull(created);
         Assert.NotEqual(Guid.Empty, created.Id);
-        Assert.Equal($"{TripsUrl}/{created.Id}", response.Headers.Location?.ToString());
+        Assert.Equal(new Uri(client.BaseAddress!, $"{TripsUrl}/{created.Id}"), response.Headers.Location);
         Assert.Equal(
             new TripSummaryResponse(
                 created.Id,
