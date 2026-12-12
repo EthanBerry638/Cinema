@@ -48,7 +48,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
 
         var created = await _tripService.CreateTrip(userId, request, ct);
 
-        return created is not null ? Created($"/api/trips/{created.Id}", created) : NotFound(request.MovieId);
+        return created is not null ? Created($"/api/trips/{created.Id}", created) : NotFound();
     }
 
     [ProducesResponseType(StatusCodes.Status204NoContent)]
