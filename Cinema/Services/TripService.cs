@@ -65,9 +65,7 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
 
         var created = await _tripRepository.CreateTrip(trip, ct);
 
-        if (created is null) return null;
-
-        return ToResponse(created);
+        return created is not null ? ToResponse(created) : null;
     }
 
     public async Task<bool> DeleteTrip(Guid userId, Guid tripId, CancellationToken ct = default)
