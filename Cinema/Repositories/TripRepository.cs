@@ -50,6 +50,11 @@ public sealed class TripRepository(CinemaDbContext db) : ITripRepository
             .ToListAsync(cancellationToken: ct);
     }
 
+    public async Task<TripSummary?> GetTrip(Guid userId, Guid tripId, CancellationToken ct)
+    {
+        throw new NotImplementedException();
+    }
+
     public async Task<TripSummary?> CreateTrip(Trip trip, CancellationToken ct)
     {
         var movie = await _db.Movies
