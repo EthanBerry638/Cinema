@@ -25,13 +25,17 @@ public static class TestData
         DateTime watchedAt,
         Format format = Format.Standard,
         DateTime? createdAt = null,
-        Guid? id = null) => new()
+        Guid? id = null,
+        decimal? pricePaid = null,
+        string? notes = null) => new()
     {
         Id = id ?? Guid.NewGuid(),
         UserId = userId,
         MovieId = movieId,
         CinemaName = $"Cinema {Guid.NewGuid():N}",
         Format = format,
+        PricePaid = pricePaid,
+        Notes = notes,
         WatchedAt = watchedAt,
         CreatedAt = createdAt ?? DateTime.UtcNow
     };
