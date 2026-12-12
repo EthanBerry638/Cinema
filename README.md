@@ -9,6 +9,7 @@ A personal cinema-tracking web API built with .NET 10 and PostgreSQL for logging
   - `GET /api/me/trips` - Keyset cursor-paginated list of the authenticated user's trips, ordered newest first.
   - `GET /api/trips/{tripId}` - Retrieve a single cinema trip owned by the authenticated user.
   - `POST /api/trips` - Log a new cinema trip (movie, cinema name, format, watched time, price paid, and notes).
+  - `PUT /api/trips/{tripId}` - Update an existing cinema trip owned by the authenticated user.
   - `DELETE /api/trips/{tripId}` - Delete a trip owned by the authenticated user.
 - **Cross-Cutting**:
   - Request validation with FluentValidation returning RFC 7807 `ValidationProblemDetails`.
@@ -79,7 +80,7 @@ dotnet test
 
 ## Known Limitations & Roadmap
 
-- **In-progress domain endpoints**: Database schema is migrated for `Movies`, `Trips`, `Reviews`, and `WatchlistItems`, while TMDB movie search/sync, trip updates, reviews, and watchlist endpoints are still to be built.
+- **In-progress domain endpoints**: Database schema is migrated for `Movies`, `Trips`, `Reviews`, and `WatchlistItems`, while TMDB movie search/sync, reviews, and watchlist endpoints are still to be built.
 - **Anonymous rate limiting**: Unauthenticated requests are not rate limited yet ([#2](https://github.com/EthanBerry638/Cinema/issues/2)).
 - **Health checks**: No `/health` endpoint yet.
 - **Scalar auth UI**: OpenAPI does not yet register a Bearer security scheme—pass `Authorization: Bearer <token>` manually in request headers when testing authenticated routes in Scalar.
