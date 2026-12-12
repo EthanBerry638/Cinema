@@ -75,4 +75,18 @@ public static class TestData
             watchedAt,
             pricePaid,
             notes);
+
+    public static UpdateTripRequest NewUpdateTripRequest(
+        Guid? movieId = null,
+        string cinemaName = "Odeon Leicester Square",
+        Format format = Format.Standard,
+        DateTime? watchedAt = null,
+        decimal? pricePaid = null,
+        string? notes = null) => new(
+            movieId ?? Guid.NewGuid(),
+            cinemaName,
+            format,
+            watchedAt ?? new DateTime(2026, 12, 12, 19, 30, 0, DateTimeKind.Utc),
+            pricePaid,
+            notes);
 }

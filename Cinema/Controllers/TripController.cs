@@ -49,6 +49,25 @@ public sealed class TripController(TripService tripService) : ControllerBase
         return trip is not null ? Ok(trip) : NotFound();
     }
 
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [HttpPut("{tripId}")]
+    public async Task<ActionResult<TripSummaryResponse>> UpdateTrip(
+        Guid tripId,
+        UpdateTripRequest request,
+        CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var userId))
+            return Challenge();
+
+        var updated = await _tripService.UpdateTrip(userId: userId, tripId: tripId, request, ct);
+
+        return updated is not null ? Ok(updated) : NotFound();
+    }
+
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

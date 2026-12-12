@@ -44,6 +44,29 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
         return trip is not null ? ToResponse(trip) : null;
     }
 
+    public async Task<TripSummaryResponse?> UpdateTrip(
+        Guid userId,
+        Guid tripId,
+        UpdateTripRequest request,
+        CancellationToken ct = default)
+    {
+        var trip = new Trip
+        {
+            Id = tripId,
+            UserId = userId,
+            MovieId = request.MovieId,
+            WatchedAt = request.WatchedAt,
+            CinemaName = request.CinemaName,
+            Format = request.Format,
+            PricePaid = request.PricePaid,
+            Notes = request.Notes
+        };
+
+        var updated = await _tripRepository.UpdateTrip(trip, ct);
+
+        return updated is not null ? ToResponse(updated) : null;
+    }
+
     public async Task<TripSummaryResponse?> CreateTrip(
         Guid userId,
         CreateTripRequest request,

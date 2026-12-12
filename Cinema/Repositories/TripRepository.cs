@@ -73,6 +73,41 @@ public sealed class TripRepository(CinemaDbContext db) : ITripRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<TripSummary?> UpdateTrip(Trip trip, CancellationToken ct)
+    {
+        var tripToUpdate = await _db.Trips
+            .FirstOrDefaultAsync(t => t.UserId == trip.UserId && t.Id == trip.Id, ct);
+
+        if (tripToUpdate is null) return null;
+
+        var movie = await _db.Movies
+            .Where(m => m.Id == trip.MovieId)
+            .Select(m => new { m.Title, m.PosterPath })
+            .FirstOrDefaultAsync(ct);
+
+        if (movie is null) return null;
+
+        tripToUpdate.MovieId = trip.MovieId;
+        tripToUpdate.CinemaName = trip.CinemaName;
+        tripToUpdate.Format = trip.Format;
+        tripToUpdate.WatchedAt = trip.WatchedAt;
+        tripToUpdate.PricePaid = trip.PricePaid;
+        tripToUpdate.Notes = trip.Notes;
+        await _db.SaveChangesAsync(ct);
+
+        return new TripSummary(
+            tripToUpdate.Id,
+            tripToUpdate.MovieId,
+            movie.Title,
+            movie.PosterPath,
+            tripToUpdate.WatchedAt,
+            tripToUpdate.CinemaName,
+            tripToUpdate.Format,
+            tripToUpdate.PricePaid,
+            tripToUpdate.Notes,
+            tripToUpdate.CreatedAt);
+    }
+
     public async Task<TripSummary?> CreateTrip(Trip trip, CancellationToken ct)
     {
         var movie = await _db.Movies
