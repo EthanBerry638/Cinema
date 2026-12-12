@@ -2,6 +2,13 @@ namespace Cinema.Models;
 
 public sealed class Trip
 {
+    public const int CinemaNameMaxLength = 100;
+    public const decimal MinPricePaid = 0M;
+    public const decimal MaxPricePaid = 9999.99M;
+    public const int PricePaidPrecision = 6;
+    public const int PricePaidScale = 2;
+    public const int NotesMaxLength = 1000;
+
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
     public Guid MovieId { get; set; }
