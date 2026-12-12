@@ -38,7 +38,12 @@ public sealed class TripController(TripService tripService) : ControllerBase
         [FromBody] CreateTripRequest request,
         CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        if (!TryGetUserId(out var userId))
+            return Challenge();
+
+        var created = await _tripService.CreateTrip(userId, request, ct);
+
+        return created is not null ? Created($"/api/trips/{created.Id}", created) : NotFound(request.MovieId);
     }
 
     [ProducesResponseType(StatusCodes.Status204NoContent)]
