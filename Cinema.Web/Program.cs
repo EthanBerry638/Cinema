@@ -1,6 +1,13 @@
 using Cinema.Web.Components;
+using Cinema.Web.Settings;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOptions<CinemaApiSettings>()
+    .BindConfiguration(CinemaApiSettings.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
