@@ -1,4 +1,6 @@
-namespace Cinema.Web.Models;
+using Cinema.Web.Models;
+
+namespace Cinema.Web.DTOs;
 
 public record CreateTripRequest(
     Guid MovieId,

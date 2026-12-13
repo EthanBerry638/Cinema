@@ -1,4 +1,4 @@
-namespace Cinema.Web.Models;
+namespace Cinema.Web.DTOs;
 
 public record AuthTokenResponse(
     string TokenType,

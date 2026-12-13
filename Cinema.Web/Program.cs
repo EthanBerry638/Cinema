@@ -1,4 +1,5 @@
 using Cinema.Web.Components;
+using Cinema.Web.Services;
 using Cinema.Web.Settings;
 using Microsoft.Extensions.Options;
 
@@ -8,6 +9,12 @@ builder.Services.AddOptions<CinemaApiSettings>()
     .BindConfiguration(CinemaApiSettings.SectionName)
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
+builder.Services.AddHttpClient<TripService>((sp, client) =>
+{
+    var settings = sp.GetRequiredService<IOptions<CinemaApiSettings>>().Value;
+    client.BaseAddress = new Uri($"{settings.BaseUrl.TrimEnd('/')}/");
+});
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
