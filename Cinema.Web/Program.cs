@@ -10,6 +10,9 @@ builder.Services.AddOptions<CinemaApiSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+builder.Services.AddScoped<IAuthSessionStorage, ProtectedAuthSessionStorage>();
+builder.Services.AddScoped<TokenStore>();
+
 builder.Services.AddHttpClient<AuthService>(ConfigureApiClient);
 builder.Services.AddHttpClient<TripService>(ConfigureApiClient);
 
