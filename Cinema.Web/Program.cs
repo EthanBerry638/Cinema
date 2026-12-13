@@ -1,6 +1,7 @@
 using Cinema.Web.Components;
 using Cinema.Web.Services;
 using Cinema.Web.Settings;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,10 +11,29 @@ builder.Services.AddOptions<CinemaApiSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-builder.Services.AddHttpClient<TripService>((sp, client) =>
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IAuthSessionStorage, ProtectedAuthSessionStorage>();
+builder.Services.AddScoped<TokenStore>();
+builder.Services.AddAuthorizationCore();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, CinemaAuthenticationStateProvider>();
+
+builder.Services.AddHttpClient("CinemaApi");
+builder.Services.AddHttpClient<AuthService>(ConfigureApiClient);
+
+builder.Services.AddScoped(sp => new AuthHeaderHandler(
+    sp.GetRequiredService<TokenStore>(),
+    sp.GetRequiredService<AuthService>(),
+    sp.GetRequiredService<TimeProvider>())
 {
-    var settings = sp.GetRequiredService<IOptions<CinemaApiSettings>>().Value;
-    client.BaseAddress = new Uri($"{settings.BaseUrl.TrimEnd('/')}/");
+    InnerHandler = sp.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("CinemaApi")
+});
+
+builder.Services.AddScoped(sp =>
+{
+    var client = new HttpClient(sp.GetRequiredService<AuthHeaderHandler>(), disposeHandler: false);
+    ConfigureApiClient(sp, client);
+    return new TripService(client);
 });
 
 builder.Services.AddRazorComponents()
@@ -36,3 +56,10 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+return;
+
+static void ConfigureApiClient(IServiceProvider sp, HttpClient client)
+{
+    var settings = sp.GetRequiredService<IOptions<CinemaApiSettings>>().Value;
+    client.BaseAddress = new Uri($"{settings.BaseUrl.TrimEnd('/')}/");
+}
