@@ -1,6 +1,7 @@
 using Cinema.Web.Components;
 using Cinema.Web.Services;
 using Cinema.Web.Settings;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +14,9 @@ builder.Services.AddOptions<CinemaApiSettings>()
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IAuthSessionStorage, ProtectedAuthSessionStorage>();
 builder.Services.AddScoped<TokenStore>();
+builder.Services.AddAuthorizationCore();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, CinemaAuthenticationStateProvider>();
 
 builder.Services.AddHttpClient("CinemaApi");
 builder.Services.AddHttpClient<AuthService>(ConfigureApiClient);
