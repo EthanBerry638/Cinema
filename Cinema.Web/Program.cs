@@ -10,11 +10,8 @@ builder.Services.AddOptions<CinemaApiSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-builder.Services.AddHttpClient<TripService>((sp, client) =>
-{
-    var settings = sp.GetRequiredService<IOptions<CinemaApiSettings>>().Value;
-    client.BaseAddress = new Uri($"{settings.BaseUrl.TrimEnd('/')}/");
-});
+builder.Services.AddHttpClient<AuthService>(ConfigureApiClient);
+builder.Services.AddHttpClient<TripService>(ConfigureApiClient);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -36,3 +33,10 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+return;
+
+static void ConfigureApiClient(IServiceProvider sp, HttpClient client)
+{
+    var settings = sp.GetRequiredService<IOptions<CinemaApiSettings>>().Value;
+    client.BaseAddress = new Uri($"{settings.BaseUrl.TrimEnd('/')}/");
+}
