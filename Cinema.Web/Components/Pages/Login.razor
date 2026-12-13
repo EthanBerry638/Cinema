@@ -1,4 +1,4 @@
-﻿@using System.Net
+@using System.Net
 @using Cinema.Web.DTOs
 @using Cinema.Web.Models
 @using Cinema.Web.Services
@@ -14,7 +14,7 @@
     <div class="login-card">
         <h1>Login</h1>
 
-        <EditForm Model="_loginModel" OnValidSubmit="HandleLogin">
+        <EditForm Model="_loginModel" OnValidSubmit="HandleLogin" novalidate>
             <DataAnnotationsValidator />
 
             <label>
@@ -56,6 +56,9 @@
 
     private async Task HandleLogin()
     {
+        if (_isProcessing)
+            return;
+
         _isProcessing = true;
         _errorMessage = null;
 
