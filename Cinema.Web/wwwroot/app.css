@@ -1,15 +1,41 @@
+:root {
+    --bg: #0f1115;
+    --surface: #181c23;
+    --text: #f3f4f6;
+    --text-muted: #9ca3af;
+    --border: #2a303c;
+    --accent: #e5a93c;
+    --accent-hover: #f0bc5e;
+    --accent-text: #111317;
+    --danger: #f87171;
+
+    color-scheme: dark;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+    background-color: var(--bg);
+    color: var(--text);
+}
+
+input, button {
+    font: inherit;
+}
+
 h1:focus {
     outline: none;
 }
 
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
-}
-
 .invalid {
-    outline: 1px solid #e50000;
+    outline: 1px solid var(--danger);
 }
 
 .validation-message {
-    color: #e50000;
+    color: var(--danger);
 }
