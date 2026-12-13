@@ -12,11 +12,9 @@ public sealed class TripService(HttpClient httpClient)
         CancellationToken ct = default)
     {
         List<string> queryParams = [];
-        if (limit is not null)
-            queryParams.Add($"limit={limit.Value}");
+        if (limit is not null) queryParams.Add($"limit={limit.Value}");
 
-        if (!string.IsNullOrWhiteSpace(cursor))
-            queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
+        if (!string.IsNullOrWhiteSpace(cursor)) queryParams.Add($"cursor={Uri.EscapeDataString(cursor)}");
 
         var url = queryParams.Count > 0
             ? $"api/me/trips?{string.Join('&', queryParams)}"

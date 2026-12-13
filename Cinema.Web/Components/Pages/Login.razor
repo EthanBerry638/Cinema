@@ -1,0 +1,93 @@
+@using System.Net
+@using Cinema.Web.DTOs
+@using Cinema.Web.Models
+@using Cinema.Web.Services
+@inject AuthService AuthService
+@inject TimeProvider TimeProvider
+@inject TokenStore TokenStore
+@inject NavigationManager NavigationManager
+@page "/login"
+
+<PageTitle>Login</PageTitle>
+
+<section class="login-page">
+    <div class="login-card">
+        <h1>Login</h1>
+
+        <EditForm Model="_loginModel" OnValidSubmit="HandleLogin" novalidate>
+            <DataAnnotationsValidator />
+
+            <label>
+                Email:
+                <InputText type="email" autocomplete="email" @bind-Value="_loginModel.Email" />
+                <ValidationMessage For="() => _loginModel.Email" />
+            </label>
+
+            <label>
+                Password:
+                <InputText type="password" autocomplete="current-password" @bind-Value="_loginModel.Password" />
+                <ValidationMessage For="() => _loginModel.Password" />
+            </label>
+
+            <button
+                type="submit"
+                disabled="@_isProcessing">
+                @(_isProcessing ? "Logging in" : "Log in")
+            </button>
+        </EditForm>
+
+        @if (_errorMessage is not null)
+        {
+            <p role="alert">@_errorMessage</p>
+        }
+    </div>
+</section>
+
+@code {
+    private readonly LoginFormModel _loginModel = new();
+
+    private bool _isProcessing;
+    private string? _errorMessage;
+
+    protected override void OnInitialized()
+    {
+        if (TokenStore.Current is not null) NavigationManager.NavigateTo("/", replace: true);
+    }
+
+    private async Task HandleLogin()
+    {
+        if (_isProcessing) return;
+
+        _isProcessing = true;
+        _errorMessage = null;
+
+        try
+        {
+            _loginModel.Email = _loginModel.Email.Trim();
+
+            var request = new LoginRequest(_loginModel.Email, _loginModel.Password);
+            var loginResult = await AuthService.Login(request);
+
+            if (loginResult is { IsSuccess: true, Data: not null })
+            {
+                var authSession = new AuthSession(
+                    AccessToken: loginResult.Data.AccessToken,
+                    RefreshToken: loginResult.Data.RefreshToken,
+                    ExpiresAtUtc: TimeProvider.GetUtcNow().AddSeconds(loginResult.Data.ExpiresIn),
+                    Email: _loginModel.Email);
+                await TokenStore.Set(authSession);
+                NavigationManager.NavigateTo("/",  replace: true);
+            }
+            else
+            {
+                _errorMessage = loginResult.StatusCode is HttpStatusCode.Unauthorized
+                    ? "Invalid email or password"
+                    : loginResult.ErrorMessage ?? "Unable to log in. Please try again.";
+            }
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+}

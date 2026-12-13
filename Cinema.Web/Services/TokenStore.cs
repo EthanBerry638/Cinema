@@ -13,8 +13,7 @@ public sealed class TokenStore(IAuthSessionStorage storage)
 
     public async Task Initialize()
     {
-        if (IsInitialized)
-            return;
+        if (IsInitialized) return;
 
         try
         {

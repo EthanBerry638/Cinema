@@ -14,8 +14,7 @@ public sealed class ValidationActionFilter(ProblemDetailsFactory problemDetailsF
     {
         foreach (var argument in context.ActionArguments.Values)
         {
-            if (argument is null)
-                continue;
+            if (argument is null) continue;
 
             var validatorType = typeof(IValidator<>).MakeGenericType(argument.GetType());
             if (context.HttpContext.RequestServices.GetService(validatorType) is not IValidator validator)
@@ -25,8 +24,7 @@ public sealed class ValidationActionFilter(ProblemDetailsFactory problemDetailsF
                 new ValidationContext<object>(argument),
                 context.HttpContext.RequestAborted);
 
-            if (result.IsValid)
-                continue;
+            if (result.IsValid) continue;
 
             var modelState = new ModelStateDictionary();
             foreach (var error in result.Errors)

@@ -23,8 +23,7 @@ internal static class ApiResponseReader
 
     public static async Task<ApiResult> Read(HttpResponseMessage response, CancellationToken ct)
     {
-        if (response.IsSuccessStatusCode)
-            return ApiResult.Ok();
+        if (response.IsSuccessStatusCode) return ApiResult.Ok();
 
         var (errorMessage, validationErrors) = await ReadError(response, ct);
         return ApiResult.Fail(errorMessage, response.StatusCode, validationErrors);

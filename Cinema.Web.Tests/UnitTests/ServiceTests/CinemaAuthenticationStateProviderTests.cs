@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Cinema.Web.Models;
 using Cinema.Web.Services;
+using Cinema.Web.Tests.Fakes;
 using Microsoft.AspNetCore.Components.Authorization;
 
 namespace Cinema.Web.Tests.UnitTests.ServiceTests;
@@ -67,24 +68,5 @@ public sealed class CinemaAuthenticationStateProviderTests
         await store.Set(SampleSession);
 
         Assert.Equal(0, notificationCount);
-    }
-
-    private sealed class FakeAuthSessionStorage : IAuthSessionStorage
-    {
-        public AuthSession? Stored { get; set; }
-
-        public Task<AuthSession?> Get() => Task.FromResult(Stored);
-
-        public Task Set(AuthSession session)
-        {
-            Stored = session;
-            return Task.CompletedTask;
-        }
-
-        public Task Delete()
-        {
-            Stored = null;
-            return Task.CompletedTask;
-        }
     }
 }

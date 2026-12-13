@@ -1,5 +1,6 @@
 using Cinema.Web.Models;
 using Cinema.Web.Services;
+using Cinema.Web.Tests.Fakes;
 
 namespace Cinema.Web.Tests.UnitTests.ServiceTests;
 
@@ -114,33 +115,5 @@ public sealed class TokenStoreTests
         Assert.Null(store.Current);
         Assert.Null(storage.Stored);
         Assert.Equal(1, changeCount);
-    }
-
-    private sealed class FakeAuthSessionStorage : IAuthSessionStorage
-    {
-        public AuthSession? Stored { get; set; }
-        public Exception? ThrowOnGet { get; set; }
-        public int GetCount { get; private set; }
-
-        public Task<AuthSession?> Get()
-        {
-            GetCount++;
-            if (ThrowOnGet is not null)
-                throw ThrowOnGet;
-
-            return Task.FromResult(Stored);
-        }
-
-        public Task Set(AuthSession session)
-        {
-            Stored = session;
-            return Task.CompletedTask;
-        }
-
-        public Task Delete()
-        {
-            Stored = null;
-            return Task.CompletedTask;
-        }
     }
 }
