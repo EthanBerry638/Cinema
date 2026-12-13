@@ -1,6 +1,39 @@
-<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
-    <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
-    </Found>
-</Router>
+@using Cinema.Web.Services
+@inject TokenStore TokenStore
+
+@if (AssignedRenderMode is not null && !TokenStore.IsInitialized)
+{
+    <div class="auth-skeleton" aria-busy="true" aria-label="Loading">
+        <div class="auth-skeleton-header"></div>
+        <div class="auth-skeleton-content"></div>
+    </div>
+}
+else
+{
+    <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                <NotAuthorized>
+                    <PageTitle>Sign in required</PageTitle>
+                    <section>
+                        <h1>Sign in required</h1>
+                        <p>You need to sign in to view this page.</p>
+                        <p><a href="/login">Go to sign in</a></p>
+                    </section>
+                </NotAuthorized>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        </Found>
+    </Router>
+}
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || TokenStore.IsInitialized)
+            return;
+
+        await TokenStore.Initialize();
+        StateHasChanged();
+    }
+}
