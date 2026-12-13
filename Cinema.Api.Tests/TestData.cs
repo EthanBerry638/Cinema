@@ -1,7 +1,7 @@
 using Cinema.Api.DTOs;
 using Cinema.Api.Models;
 
-namespace Cinema.Tests;
+namespace Cinema.Api.Tests;
 
 public static class TestData
 {

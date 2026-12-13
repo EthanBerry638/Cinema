@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Moq;
 
-namespace Cinema.Tests.IntegrationTests.ControllerTests;
+namespace Cinema.Api.Tests.IntegrationTests.ControllerTests;
 
 public sealed class TripControllerTests(PostgresFixture fixture, CinemaApiFactory factory)
     : IClassFixture<CinemaApiFactory>

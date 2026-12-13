@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Cinema.Tests.IntegrationTests;
+namespace Cinema.Api.Tests.IntegrationTests;
 
 public sealed class CinemaApiFactory(PostgresFixture fixture) : WebApplicationFactory<Program>
 {

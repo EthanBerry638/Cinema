@@ -3,7 +3,7 @@ using Cinema.Api.Models;
 using Cinema.Api.Repositories;
 using Microsoft.EntityFrameworkCore;
 
-namespace Cinema.Tests.IntegrationTests.RepositoryTests;
+namespace Cinema.Api.Tests.IntegrationTests.RepositoryTests;
 
 public sealed class TripRepositoryTests(PostgresFixture fixture)
 {

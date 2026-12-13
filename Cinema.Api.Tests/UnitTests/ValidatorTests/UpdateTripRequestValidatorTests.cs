@@ -2,7 +2,7 @@ using Cinema.Api.DTOs;
 using Cinema.Api.DTOs.Validators;
 using Cinema.Api.Models;
 
-namespace Cinema.Tests.UnitTests.ValidatorTests;
+namespace Cinema.Api.Tests.UnitTests.ValidatorTests;
 
 public sealed class UpdateTripRequestValidatorTests
 {

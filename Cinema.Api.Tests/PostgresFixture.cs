@@ -3,7 +3,7 @@ using Cinema.Api.Models;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
-namespace Cinema.Tests;
+namespace Cinema.Api.Tests;
 
 public sealed class PostgresFixture : IAsyncLifetime
 {

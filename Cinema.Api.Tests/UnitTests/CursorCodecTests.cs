@@ -3,7 +3,7 @@ using System.Text;
 using Cinema.Api.DTOs;
 using Cinema.Api.Helpers;
 
-namespace Cinema.Tests.UnitTests;
+namespace Cinema.Api.Tests.UnitTests;
 
 public sealed class CursorCodecTests
 {

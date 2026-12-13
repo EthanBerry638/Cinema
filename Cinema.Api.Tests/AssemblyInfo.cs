@@ -1,3 +1,3 @@
-using Cinema.Tests;
+using Cinema.Api.Tests;
 
 [assembly: AssemblyFixture(typeof(PostgresFixture))]

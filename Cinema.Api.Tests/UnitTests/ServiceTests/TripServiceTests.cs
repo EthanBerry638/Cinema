@@ -7,7 +7,7 @@ using Cinema.Api.Settings;
 using Microsoft.Extensions.Options;
 using Moq;
 
-namespace Cinema.Tests.UnitTests.ServiceTests;
+namespace Cinema.Api.Tests.UnitTests.ServiceTests;
 
 public sealed class TripServiceTests
 {

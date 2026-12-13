@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace Cinema.Tests.IntegrationTests;
+namespace Cinema.Api.Tests.IntegrationTests;
 
 public sealed class SettingsValidationTests(PostgresFixture fixture)
 {

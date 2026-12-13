@@ -2,7 +2,7 @@
   <Folder Name="/Solution Items/">
     <File Path="compose.yaml" />
   </Folder>
+  <Project Path="Cinema.Api.Tests/Cinema.Api.Tests.csproj" />
   <Project Path="Cinema.Api/Cinema.Api.csproj" />
-  <Project Path="Cinema.Tests/Cinema.Tests.csproj" />
   <Project Path="Cinema.Web/Cinema.Web.csproj" />
 </Solution>
