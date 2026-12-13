@@ -10,11 +10,27 @@ builder.Services.AddOptions<CinemaApiSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IAuthSessionStorage, ProtectedAuthSessionStorage>();
 builder.Services.AddScoped<TokenStore>();
 
+builder.Services.AddHttpClient("CinemaApi");
 builder.Services.AddHttpClient<AuthService>(ConfigureApiClient);
-builder.Services.AddHttpClient<TripService>(ConfigureApiClient);
+
+builder.Services.AddScoped(sp => new AuthHeaderHandler(
+    sp.GetRequiredService<TokenStore>(),
+    sp.GetRequiredService<AuthService>(),
+    sp.GetRequiredService<TimeProvider>())
+{
+    InnerHandler = sp.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("CinemaApi")
+});
+
+builder.Services.AddScoped(sp =>
+{
+    var client = new HttpClient(sp.GetRequiredService<AuthHeaderHandler>(), disposeHandler: false);
+    ConfigureApiClient(sp, client);
+    return new TripService(client);
+});
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
