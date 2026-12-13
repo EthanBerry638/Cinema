@@ -1,4 +1,4 @@
-namespace Cinema.Web.Tests.UnitTests.ServiceTests;
+namespace Cinema.Web.Tests.Fakes;
 
 public sealed class StubHttpMessageHandler(
     Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler

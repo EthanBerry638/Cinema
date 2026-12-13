@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Cinema.Web.DTOs;
 using Cinema.Web.Services;
+using Cinema.Web.Tests.Fakes;
 
 namespace Cinema.Web.Tests.UnitTests.ServiceTests;
 

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Cinema.Web.Models;
 using Cinema.Web.Services;
+using Cinema.Web.Tests.Fakes;
 
 namespace Cinema.Web.Tests.UnitTests.ServiceTests;
 
@@ -217,30 +218,4 @@ public sealed class AuthHeaderHandlerTests
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
-
-    private sealed class FakeAuthSessionStorage : IAuthSessionStorage
-    {
-        public AuthSession? Stored { get; set; }
-
-        public Task<AuthSession?> Get() => Task.FromResult(Stored);
-
-        public Task Set(AuthSession session)
-        {
-            Stored = session;
-            return Task.CompletedTask;
-        }
-
-        public Task Delete()
-        {
-            Stored = null;
-            return Task.CompletedTask;
-        }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
-    {
-        private readonly DateTimeOffset _utcNow = utcNow;
-
-        public override DateTimeOffset GetUtcNow() => _utcNow;
-    }
 }
