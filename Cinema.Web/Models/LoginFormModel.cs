@@ -2,7 +2,7 @@
 
 namespace Cinema.Web.Models;
 
-public class LoginFormModel
+public sealed class LoginFormModel
 {
     [Required]
     [EmailAddress]
