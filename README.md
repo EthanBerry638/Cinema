@@ -64,10 +64,10 @@ EF Core migrations run automatically on startup in Development. Once running, in
 
 ### Running Directly with `dotnet`
 
-If you prefer running the API outside Docker against the Compose Postgres database (exposed on `127.0.0.1:5432`), start only the database (`docker compose up db`), configure `ConnectionStrings:Cinema` in user secrets or `Cinema/appsettings.Development.json`, and run:
+If you prefer running the API outside Docker against the Compose Postgres database (exposed on `127.0.0.1:5432`), start only the database (`docker compose up db`), configure `ConnectionStrings:Cinema` in user secrets or `Cinema.Api/appsettings.Development.json`, and run:
 
 ```bash
-dotnet run --project Cinema
+dotnet run --project Cinema.Api
 ```
 
 ## Running Tests

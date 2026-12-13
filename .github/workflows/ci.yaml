@@ -32,7 +32,7 @@ jobs:
       - name: Check for missing migrations
         run: |
           dotnet tool install --global dotnet-ef --version 10.*
-          dotnet ef migrations has-pending-model-changes --project Cinema --no-build --configuration Release
+          dotnet ef migrations has-pending-model-changes --project Cinema.Api --no-build --configuration Release
 
       - name: Test
         run: dotnet test --no-build --configuration Release
@@ -43,4 +43,4 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Build Docker image
-        run: docker build --file Cinema/Dockerfile --tag cinema:ci .
+        run: docker build --file Cinema.Api/Dockerfile --tag cinema:ci .
