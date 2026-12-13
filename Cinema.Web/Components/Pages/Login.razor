@@ -76,7 +76,7 @@
                     ExpiresAtUtc: TimeProvider.GetUtcNow().AddSeconds(loginResult.Data.ExpiresIn),
                     Email: _loginModel.Email);
                 await TokenStore.Set(authSession);
-                NavigationManager.NavigateTo("/");
+                NavigationManager.NavigateTo("/",  replace: true);
             }
             else
             {
