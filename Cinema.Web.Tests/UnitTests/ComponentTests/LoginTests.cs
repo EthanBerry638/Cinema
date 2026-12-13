@@ -1,7 +1,9 @@
-﻿using System.Net;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using Bunit;
 using Cinema.Web.Components.Pages;
+using Cinema.Web.DTOs;
 using Cinema.Web.Models;
 using Cinema.Web.Services;
 using Cinema.Web.Tests.Fakes;
@@ -32,7 +34,12 @@ public sealed class LoginTests : BunitContext
     [Fact]
     public async Task Login_ShouldSendRequestToApiAndNavigateToRoot_WhenEmailAndPasswordAreValid()
     {
-        var handler = RegisterAuthService((_, _) => JsonResponse(HttpStatusCode.OK, TokenJson()));
+        LoginRequest? sentRequest = null;
+        var handler = RegisterAuthHandler(async (req, ct) =>
+        {
+            sentRequest = await req.Content!.ReadFromJsonAsync<LoginRequest>(cancellationToken: ct);
+            return JsonResponse(HttpStatusCode.OK, TokenJson());
+        });
         Navigation.NavigateTo("/login");
         var cut = Render<Login>();
 
@@ -42,6 +49,7 @@ public sealed class LoginTests : BunitContext
 
         Assert.Equal(HttpMethod.Post, handler.LastRequest?.Method);
         Assert.Equal("/api/auth/login", handler.LastRequest?.RequestUri?.PathAndQuery);
+        Assert.Equal(new LoginRequest("user@example.com", "Password123!"), sentRequest);
         Assert.NotNull(_tokenStore.Current);
         Assert.Equal("access-123", _tokenStore.Current.AccessToken);
         Assert.Equal("refresh-456", _tokenStore.Current.RefreshToken);
@@ -50,22 +58,28 @@ public sealed class LoginTests : BunitContext
         Assert.Equal("http://localhost/", Navigation.Uri);
     }
 
-    [Fact]
-    public async Task Login_ShouldNotSendRequestToApiAndShowErrorMessage_WhenEmailOrPasswordAreInvalid()
+    [Theory]
+    [InlineData("", "", 2)]
+    [InlineData("not-an-email", "Password123!", 1)]
+    [InlineData("user@example.com", "", 1)]
+    public async Task Login_ShouldNotSendRequestToApiAndShowErrorMessage_WhenEmailOrPasswordAreInvalid(
+        string email,
+        string password,
+        int expectedErrorCount)
     {
-        var handler = RegisterAuthService((_, _) => JsonResponse(HttpStatusCode.BadRequest, TokenJson()));
+        var handler = RegisterAuthService((_, _) => throw new InvalidOperationException("Login should not be called."));
         Navigation.NavigateTo("/login");
         var cut = Render<Login>();
 
-        await cut.Find("input[type='email']").ChangeAsync("");
-        await cut.Find("input[type='password']").ChangeAsync("");
+        await cut.Find("input[type='email']").ChangeAsync(email);
+        await cut.Find("input[type='password']").ChangeAsync(password);
         await cut.Find("form").SubmitAsync();
         var messages = cut.FindAll(".validation-message");
 
         Assert.Null(handler.LastRequest);
         Assert.Null(_tokenStore.Current);
         Assert.Equal("http://localhost/login", Navigation.Uri);
-        Assert.Equal(2, messages.Count);
+        Assert.Equal(expectedErrorCount, messages.Count);
         Assert.False(cut.Find("button[type='submit']").HasAttribute("disabled"));
     }
 
@@ -111,10 +125,48 @@ public sealed class LoginTests : BunitContext
     }
 
     [Fact]
+    public async Task Login_ShouldClearPreviousErrorMessage_WhenSubmittingAgain()
+    {
+        var attempt = 0;
+        var secondResponse = new TaskCompletionSource<HttpResponseMessage>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        RegisterAuthHandler((_, _) =>
+        {
+            attempt++;
+            return attempt == 1
+                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
+                : secondResponse.Task;
+        });
+        Navigation.NavigateTo("/login");
+        var cut = Render<Login>();
+
+        await cut.Find("input[type='email']").ChangeAsync("user@example.com");
+        await cut.Find("input[type='password']").ChangeAsync("WrongPassword!");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Single(cut.FindAll("[role='alert']"));
+
+        await cut.Find("input[type='password']").ChangeAsync("Password123!");
+        var retryTask = cut.Find("form").SubmitAsync();
+
+        Assert.Empty(cut.FindAll("[role='alert']"));
+
+        secondResponse.SetResult(JsonResponse(HttpStatusCode.OK, TokenJson()));
+        await retryTask;
+
+        Assert.Equal("http://localhost/", Navigation.Uri);
+    }
+
+    [Fact]
     public async Task Login_ShouldDisableButtonAndShowLoadingText_WhileRequestIsInFlight()
     {
+        var requestCount = 0;
         var tcs = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        RegisterAuthService(tcs.Task);
+        RegisterAuthHandler((_, _) =>
+        {
+            requestCount++;
+            return tcs.Task;
+        });
         Navigation.NavigateTo("/login");
         var cut = Render<Login>();
 
@@ -125,6 +177,9 @@ public sealed class LoginTests : BunitContext
         var inFlightButton = cut.Find("button[type='submit']");
         Assert.True(inFlightButton.HasAttribute("disabled"));
         Assert.Equal("Logging in", inFlightButton.TextContent.Trim());
+
+        await cut.Find("form").SubmitAsync();
+        Assert.Equal(1, requestCount);
 
         tcs.SetResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
         await submitTask;
@@ -150,9 +205,6 @@ public sealed class LoginTests : BunitContext
     private StubHttpMessageHandler RegisterAuthService(
         Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> responder) =>
         RegisterAuthHandler((req, ct) => Task.FromResult(responder(req, ct)));
-
-    private StubHttpMessageHandler RegisterAuthService(Task<HttpResponseMessage> responseTask) =>
-        RegisterAuthHandler((_, _) => responseTask);
 
     private StubHttpMessageHandler RegisterAuthHandler(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
