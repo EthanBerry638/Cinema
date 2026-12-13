@@ -25,8 +25,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
         [FromQuery] MyTripsRequest request,
         CancellationToken ct = default)
     {
-        if (!TryGetUserId(out var userId))
-            return Challenge();
+        if (!TryGetUserId(out var userId)) return Challenge();
 
         var trips = await _tripService.MyTrips(userId, request.Limit, request.Cursor, ct);
 
@@ -41,8 +40,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [HttpGet("{tripId}")]
     public async Task<ActionResult<TripSummaryResponse>> GetTrip(Guid tripId, CancellationToken ct = default)
     {
-        if (!TryGetUserId(out var userId))
-            return Challenge();
+        if (!TryGetUserId(out var userId)) return Challenge();
 
         var trip = await _tripService.GetTrip(userId: userId, tripId: tripId, ct);
 
@@ -60,8 +58,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
         UpdateTripRequest request,
         CancellationToken ct = default)
     {
-        if (!TryGetUserId(out var userId))
-            return Challenge();
+        if (!TryGetUserId(out var userId)) return Challenge();
 
         var updated = await _tripService.UpdateTrip(userId: userId, tripId: tripId, request, ct);
 
@@ -78,8 +75,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
         CreateTripRequest request,
         CancellationToken ct = default)
     {
-        if (!TryGetUserId(out var userId))
-            return Challenge();
+        if (!TryGetUserId(out var userId)) return Challenge();
 
         var created = await _tripService.CreateTrip(userId, request, ct);
 
@@ -96,8 +92,7 @@ public sealed class TripController(TripService tripService) : ControllerBase
     [HttpDelete("{tripId}")]
     public async Task<ActionResult> DeleteTrip(Guid tripId, CancellationToken ct = default)
     {
-        if (!TryGetUserId(out var userId))
-            return Challenge();
+        if (!TryGetUserId(out var userId)) return Challenge();
 
         return await _tripService.DeleteTrip(userId: userId, tripId: tripId, ct) ? NoContent() : NotFound();
     }

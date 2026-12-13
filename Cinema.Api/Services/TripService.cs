@@ -29,8 +29,7 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
             .Select(ToResponse)
             .ToList();
 
-        if (!hasMore)
-            return new PagedResponse<TripSummaryResponse>(items, false, null);
+        if (!hasMore) return new PagedResponse<TripSummaryResponse>(items, false, null);
 
         var last = trips[limit - 1];
         var nextCursor = CursorCodec.EncodeTrip(new TripCursor(last.WatchedAt, last.CreatedAt, last.Id));

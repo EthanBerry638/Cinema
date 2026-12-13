@@ -22,8 +22,7 @@ public sealed class AuthHeaderHandler(
         CancellationToken cancellationToken)
     {
         var session = _tokenStore.Current;
-        if (session is null)
-            return await base.SendAsync(request, cancellationToken);
+        if (session is null) return await base.SendAsync(request, cancellationToken);
 
         var didRefresh = false;
         if (IsExpiringSoon(session))
@@ -43,12 +42,10 @@ public sealed class AuthHeaderHandler(
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         var response = await base.SendAsync(request, cancellationToken);
 
-        if (response.StatusCode != HttpStatusCode.Unauthorized || didRefresh)
-            return response;
+        if (response.StatusCode != HttpStatusCode.Unauthorized || didRefresh) return response;
 
         var retrySession = await TryRefresh(session, cancellationToken);
-        if (retrySession is null)
-            return response;
+        if (retrySession is null) return response;
 
         response.Dispose();
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", retrySession.AccessToken);
@@ -57,8 +54,7 @@ public sealed class AuthHeaderHandler(
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
-            _refreshLock.Dispose();
+        if (disposing) _refreshLock.Dispose();
 
         base.Dispose(disposing);
     }
@@ -72,11 +68,9 @@ public sealed class AuthHeaderHandler(
         try
         {
             var current = _tokenStore.Current;
-            if (current is null)
-                return null;
+            if (current is null) return null;
 
-            if (current.AccessToken != failedSession.AccessToken)
-                return current;
+            if (current.AccessToken != failedSession.AccessToken) return current;
 
             var result = await _authService.Refresh(new RefreshRequest(current.RefreshToken), ct);
             if (result is { IsSuccess: true, Data: not null })

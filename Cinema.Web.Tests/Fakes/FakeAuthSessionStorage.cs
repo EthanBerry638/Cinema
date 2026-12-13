@@ -12,8 +12,7 @@ public sealed class FakeAuthSessionStorage : IAuthSessionStorage
     public Task<AuthSession?> Get()
     {
         GetCount++;
-        if (ThrowOnGet is not null)
-            throw ThrowOnGet;
+        if (ThrowOnGet is not null) throw ThrowOnGet;
 
         return Task.FromResult(Stored);
     }

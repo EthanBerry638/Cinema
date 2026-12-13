@@ -18,8 +18,7 @@ public static class CursorCodec
     {
         cursor = null;
 
-        if (string.IsNullOrWhiteSpace(raw))
-            return false;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
 
         TripCursor? decoded;
 
@@ -33,8 +32,7 @@ public static class CursorCodec
             return false;
         }
 
-        if (decoded is null)
-            return false;
+        if (decoded is null) return false;
 
         if (decoded.TripId == Guid.Empty ||
             decoded.CreatedAt.Kind is not DateTimeKind.Utc ||

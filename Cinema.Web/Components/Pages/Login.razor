@@ -56,8 +56,7 @@
 
     private async Task HandleLogin()
     {
-        if (_isProcessing)
-            return;
+        if (_isProcessing) return;
 
         _isProcessing = true;
         _errorMessage = null;

@@ -30,8 +30,7 @@ else
 @code {
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || TokenStore.IsInitialized)
-            return;
+        if (!firstRender || TokenStore.IsInitialized) return;
 
         await TokenStore.Initialize();
         StateHasChanged();
