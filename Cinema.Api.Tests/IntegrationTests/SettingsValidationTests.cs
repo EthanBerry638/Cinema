@@ -22,6 +22,34 @@ public sealed class SettingsValidationTests(PostgresFixture fixture)
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("notavalidurl")]
+    public void Startup_ShouldThrow_WhenApiBaseUrlIsInvalid(string? url)
+    {
+        using var baseFactory = new CinemaApiFactory(fixture);
+        using var factory = baseFactory.WithWebHostBuilder(b =>
+            b.ConfigureTestServices(s =>
+                s.Configure<TmdbSettings>(o => o.ApiBaseUrl = url!)));
+
+        Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void Startup_ShouldThrow_WhenReadAccessTokenIsInvalid(string? token)
+    {
+        using var baseFactory = new CinemaApiFactory(fixture);
+        using var factory = baseFactory.WithWebHostBuilder(b =>
+            b.ConfigureTestServices(s =>
+                s.Configure<TmdbSettings>(o => o.ReadAccessToken = token!)));
+
+        Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     public void Startup_ShouldThrow_WhenTripRateLimitPermitLimitIsInvalid(int permitLimit)
