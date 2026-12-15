@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Net;
+using System.Text.Json;
 using Cinema.Api.DTOs;
 
 namespace Cinema.Api.Services;
@@ -14,7 +15,25 @@ public sealed class TmdbClient(HttpClient httpClient) : ITmdbClient
 
     public async Task<TmdbResult<TmdbMovieListResponse>> GetNowPlaying(int page, CancellationToken ct)
     {
-        throw new NotImplementedException();
+        using var tmdbResponse = await _httpClient.GetAsync($"movie/now_playing?region=GB&page={page}", ct);
+
+        if (!tmdbResponse.IsSuccessStatusCode)
+        {
+            var responseCode = tmdbResponse.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => TmdbStatus.Unauthorized,
+                HttpStatusCode.NotFound => TmdbStatus.NotFound,
+                HttpStatusCode.TooManyRequests => TmdbStatus.RateLimited,
+                _ => throw new HttpRequestException()
+            };
+
+            return TmdbResult<TmdbMovieListResponse>.Fail(responseCode);
+        }
+
+        var json = await tmdbResponse.Content
+            .ReadFromJsonAsync<TmdbMovieListResponse>(JsonSerializerOptions, ct) ?? throw new InvalidOperationException();
+        
+        return TmdbResult<TmdbMovieListResponse>.Ok(json);
     }
 
     public async Task<TmdbResult<TmdbMovieListResponse>> GetUpcoming(int page, CancellationToken ct)
