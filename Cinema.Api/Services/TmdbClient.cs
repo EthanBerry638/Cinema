@@ -7,22 +7,22 @@ public sealed class TmdbClient(HttpClient httpClient) : ITmdbClient
 {
     private readonly HttpClient _httpClient = httpClient;
 
-    private readonly JsonSerializerOptions _jsonSerializerOptions = new JsonSerializerOptions
+    private static readonly JsonSerializerOptions JsonSerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    public async Task<TmdbMovieListResponse> GetNowPlaying(int page, CancellationToken ct)
+    public async Task<TmdbResult<TmdbMovieListResponse>> GetNowPlaying(int page, CancellationToken ct)
     {
         throw new NotImplementedException();
     }
 
-    public async Task<TmdbMovieListResponse> GetUpcoming(int page, CancellationToken ct)
+    public async Task<TmdbResult<TmdbMovieListResponse>> GetUpcoming(int page, CancellationToken ct)
     {
         throw new NotImplementedException();
     }
 
-    public async Task<TmdbMovieDetailsResponse?> GetMovieDetails(int tmdbId, CancellationToken ct)
+    public async Task<TmdbResult<TmdbMovieDetailsResponse>> GetMovieDetails(int tmdbId, CancellationToken ct)
     {
         throw new NotImplementedException();
     }
