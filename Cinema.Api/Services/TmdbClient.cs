@@ -15,25 +15,24 @@ public sealed class TmdbClient(HttpClient httpClient) : ITmdbClient
 
     public async Task<TmdbResult<TmdbMovieListResponse>> GetNowPlaying(int page, CancellationToken ct)
     {
-        using var tmdbResponse = await _httpClient.GetAsync($"movie/now_playing?region=GB&page={page}", ct);
+        using var response = await _httpClient.GetAsync($"movie/now_playing?region=GB&page={page}", ct);
 
-        if (!tmdbResponse.IsSuccessStatusCode)
+        TmdbStatus? errorStatus = response.StatusCode switch
         {
-            var responseCode = tmdbResponse.StatusCode switch
-            {
-                HttpStatusCode.Unauthorized => TmdbStatus.Unauthorized,
-                HttpStatusCode.NotFound => TmdbStatus.NotFound,
-                HttpStatusCode.TooManyRequests => TmdbStatus.RateLimited,
-                _ => throw new HttpRequestException()
-            };
+            HttpStatusCode.Unauthorized => TmdbStatus.Unauthorized,
+            HttpStatusCode.NotFound => TmdbStatus.NotFound,
+            HttpStatusCode.TooManyRequests => TmdbStatus.RateLimited,
+            _ => null
+        };
 
-            return TmdbResult<TmdbMovieListResponse>.Fail(responseCode);
-        }
+        if (errorStatus is not null) return TmdbResult<TmdbMovieListResponse>.Fail(errorStatus.Value);
 
-        var json = await tmdbResponse.Content
-            .ReadFromJsonAsync<TmdbMovieListResponse>(JsonSerializerOptions, ct) ?? throw new InvalidOperationException();
-        
-        return TmdbResult<TmdbMovieListResponse>.Ok(json);
+        response.EnsureSuccessStatusCode();
+
+        var data = await response.Content.ReadFromJsonAsync<TmdbMovieListResponse>(JsonSerializerOptions, ct)
+                   ?? throw new InvalidOperationException("TMDB returned an empty response body.");
+
+        return TmdbResult<TmdbMovieListResponse>.Ok(data);
     }
 
     public async Task<TmdbResult<TmdbMovieListResponse>> GetUpcoming(int page, CancellationToken ct)
