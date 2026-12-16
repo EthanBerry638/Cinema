@@ -25,7 +25,7 @@ public sealed class TmdbClient(HttpClient httpClient) : ITmdbClient
 
     public async Task<TmdbResult<TmdbMovieDetailsResponse>> GetMovieDetails(int tmdbId, CancellationToken ct)
     {
-        throw new NotImplementedException();
+        return await Get<TmdbMovieDetailsResponse>($"movie/{tmdbId}?append_to_response=release_dates", ct);
     }
 
     private async Task<TmdbResult<T>> Get<T>(string relativeUri, CancellationToken ct) where T : class
