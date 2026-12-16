@@ -9,6 +9,40 @@ public sealed class TmdbClientTests
 {
     private static readonly Uri TestBaseUri = new("https://tmdb.test/3/");
 
+    private static readonly Dictionary<string, Func<TmdbClient, CancellationToken, Task<TmdbResult<object>>>>
+        EndpointInvokers = new()
+        {
+            [nameof(TmdbClient.GetNowPlaying)] = async (c, ct) => ToObjectResult(await c.GetNowPlaying(1, ct)),
+            [nameof(TmdbClient.GetUpcoming)] = async (c, ct) => ToObjectResult(await c.GetUpcoming(1, ct))
+        };
+
+    public static TheoryData<string> Endpoints => new(EndpointInvokers.Keys);
+
+    public static TheoryData<string, HttpStatusCode> EndpointsWithUnexpectedStatusCodes
+    {
+        get
+        {
+            HttpStatusCode[] statusCodes =
+            [
+                HttpStatusCode.InternalServerError,
+                HttpStatusCode.BadGateway,
+                HttpStatusCode.ServiceUnavailable,
+                HttpStatusCode.GatewayTimeout
+            ];
+            var data = new TheoryData<string, HttpStatusCode>();
+
+            foreach (var endpoint in EndpointInvokers.Keys)
+            {
+                foreach (var statusCode in statusCodes)
+                {
+                    data.Add(endpoint, statusCode);
+                }
+            }
+
+            return data;
+        }
+    }
+
     [Fact]
     public async Task GetNowPlaying_ShouldReturnOKAndMapFields_WhenTmdbReturns200()
     {
@@ -50,71 +84,6 @@ public sealed class TmdbClientTests
         Assert.Equal(expectedMovie, Assert.Single(result.Data.Results));
         Assert.Equal(HttpMethod.Get, handler.LastRequest?.Method);
         Assert.Equal(new Uri(TestBaseUri, "movie/now_playing?region=GB&page=2"), handler.LastRequest?.RequestUri);
-    }
-
-    [Fact]
-    public async Task GetNowPlaying_ShouldReturnNotFoundWithNullData_WhenTmdbReturns404()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.NotFound));
-
-        var result = await client.GetNowPlaying(1, ct);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(TmdbStatus.NotFound, result.Status);
-        Assert.Null(result.Data);
-    }
-
-    [Fact]
-    public async Task GetNowPlaying_ShouldReturnUnauthorizedWithNullData_WhenTmdbReturns401()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.Unauthorized));
-
-        var result = await client.GetNowPlaying(1, ct);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(TmdbStatus.Unauthorized, result.Status);
-        Assert.Null(result.Data);
-    }
-
-    [Fact]
-    public async Task GetNowPlaying_ShouldReturnRateLimitedWithNullData_WhenTmdbReturns429()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
-
-        var result = await client.GetNowPlaying(1, ct);
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(TmdbStatus.RateLimited, result.Status);
-        Assert.Null(result.Data);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.BadGateway)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.GatewayTimeout)]
-    public async Task GetNowPlaying_ShouldThrowHttpRequestException_WhenTmdbReturnsUnexpectedCodes(
-        HttpStatusCode statusCode)
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (client, _) = CreateClient((_, _) => new HttpResponseMessage(statusCode));
-
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetNowPlaying(1, ct));
-    }
-
-    [Fact]
-    public async Task GetNowPlaying_ShouldThrowInvalidOperationException_When200IsReturnedWithNullData()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent("null", Encoding.UTF8, "application/json")
-        });
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetNowPlaying(1, ct));
     }
 
     [Fact]
@@ -160,39 +129,42 @@ public sealed class TmdbClientTests
         Assert.Equal(new Uri(TestBaseUri, "movie/upcoming?region=GB&page=2"), handler.LastRequest?.RequestUri);
     }
 
-    [Fact]
-    public async Task GetUpcoming_ShouldReturnNotFoundWithNullData_WhenTmdbReturns404()
+    [Theory]
+    [MemberData(nameof(Endpoints))]
+    public async Task TmdbClient_ShouldReturnNotFoundWithNullData_WhenTmdbReturns404(string endpoint)
     {
         var ct = TestContext.Current.CancellationToken;
         var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.NotFound));
 
-        var result = await client.GetUpcoming(1, ct);
+        var result = await EndpointInvokers[endpoint](client, ct);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(TmdbStatus.NotFound, result.Status);
         Assert.Null(result.Data);
     }
 
-    [Fact]
-    public async Task GetUpcoming_ShouldReturnUnauthorizedWithNullData_WhenTmdbReturnsUnauthorized()
+    [Theory]
+    [MemberData(nameof(Endpoints))]
+    public async Task TmdbClient_ShouldReturnUnauthorizedWithNullData_WhenTmdbReturns401(string endpoint)
     {
         var ct = TestContext.Current.CancellationToken;
         var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.Unauthorized));
 
-        var result = await client.GetUpcoming(1, ct);
+        var result = await EndpointInvokers[endpoint](client, ct);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(TmdbStatus.Unauthorized, result.Status);
         Assert.Null(result.Data);
     }
 
-    [Fact]
-    public async Task GetUpcoming_ShouldReturnRateLimitedWithNullData_WhenTmdbReturns429()
+    [Theory]
+    [MemberData(nameof(Endpoints))]
+    public async Task TmdbClient_ShouldReturnRateLimitedWithNullData_WhenTmdbReturns429(string endpoint)
     {
         var ct = TestContext.Current.CancellationToken;
         var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
 
-        var result = await client.GetUpcoming(1, ct);
+        var result = await EndpointInvokers[endpoint](client, ct);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(TmdbStatus.RateLimited, result.Status);
@@ -200,21 +172,20 @@ public sealed class TmdbClientTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.BadGateway)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.GatewayTimeout)]
-    public async Task GetUpcoming_ShouldThrowHttpRequestException_WhenTmdbReturnsUnexpectedCodes(
+    [MemberData(nameof(EndpointsWithUnexpectedStatusCodes))]
+    public async Task TmdbClient_ShouldThrowHttpRequestException_WhenTmdbReturnsUnexpectedCodes(
+        string endpoint,
         HttpStatusCode statusCode)
     {
         var ct = TestContext.Current.CancellationToken;
         var (client, _) = CreateClient((_, _) => new HttpResponseMessage(statusCode));
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetUpcoming(1, ct));
+        await Assert.ThrowsAsync<HttpRequestException>(() => EndpointInvokers[endpoint](client, ct));
     }
 
-    [Fact]
-    public async Task GetUpcoming_ShouldThrowInvalidOperationException_When200IsReturnedWithNullData()
+    [Theory]
+    [MemberData(nameof(Endpoints))]
+    public async Task TmdbClient_ShouldThrowInvalidOperationException_When200IsReturnedWithNullData(string endpoint)
     {
         var ct = TestContext.Current.CancellationToken;
         var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
@@ -222,8 +193,11 @@ public sealed class TmdbClientTests
             Content = new StringContent("null", Encoding.UTF8, "application/json")
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetUpcoming(1, ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EndpointInvokers[endpoint](client, ct));
     }
+
+    private static TmdbResult<object> ToObjectResult<T>(TmdbResult<T> result) =>
+        new(result.Status, result.Data);
 
     private static (TmdbClient Client, StubHttpMessageHandler Handler) CreateClient(
         Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> responder)
