@@ -13,7 +13,8 @@ public sealed class TmdbClientTests
         EndpointInvokers = new()
         {
             [nameof(TmdbClient.GetNowPlaying)] = async (c, ct) => ToObjectResult(await c.GetNowPlaying(1, ct)),
-            [nameof(TmdbClient.GetUpcoming)] = async (c, ct) => ToObjectResult(await c.GetUpcoming(1, ct))
+            [nameof(TmdbClient.GetUpcoming)] = async (c, ct) => ToObjectResult(await c.GetUpcoming(1, ct)),
+            [nameof(TmdbClient.GetMovieDetails)] = async (c, ct) => ToObjectResult(await c.GetMovieDetails(550, ct))
         };
 
     public static TheoryData<string> Endpoints => new(EndpointInvokers.Keys);
@@ -127,6 +128,66 @@ public sealed class TmdbClientTests
         Assert.Equal(expectedMovie, Assert.Single(result.Data.Results));
         Assert.Equal(HttpMethod.Get, handler.LastRequest?.Method);
         Assert.Equal(new Uri(TestBaseUri, "movie/upcoming?region=GB&page=2"), handler.LastRequest?.RequestUri);
+    }
+
+    [Fact]
+    public async Task GetMovieDetails_ShouldReturnOKAndMapFields_WhenTmdbReturns200()
+    {
+        const string json = """
+            {
+                "id": 550,
+                "title": "Fight Club",
+                "overview": "An insomniac office worker.",
+                "poster_path": "/poster.jpg",
+                "release_date": "1999-11-12",
+                "vote_average": 8.4,
+                "vote_count": 29000,
+                "runtime": 139,
+                "release_dates": {
+                    "results": [
+                        {
+                            "iso_3166_1": "GB",
+                            "release_dates": [
+                                {
+                                    "release_date": "1999-11-12T00:00:00.000Z",
+                                    "type": 3
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+            """;
+        var expectedDetails = new TmdbMovieDetailsResponse(
+            Id: 550,
+            Title: "Fight Club",
+            Overview: "An insomniac office worker.",
+            PosterPath: "/poster.jpg",
+            ReleaseDate: "1999-11-12",
+            VoteAverage: 8.4M,
+            VoteCount: 29000,
+            Runtime: 139,
+            ReleaseDates: null);
+        var expectedReleaseDateEntry = new TmdbReleaseDateEntryResponse(
+            ReleaseDate: "1999-11-12T00:00:00.000Z",
+            Type: 3);
+        var (client, handler) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        });
+
+        var result = await client.GetMovieDetails(550, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(expectedDetails, result.Data with { ReleaseDates = null });
+        Assert.NotNull(result.Data.ReleaseDates);
+        var country = Assert.Single(result.Data.ReleaseDates.Results);
+        Assert.Equal("GB", country.Iso31661);
+        Assert.Equal(expectedReleaseDateEntry, Assert.Single(country.ReleaseDates));
+        Assert.Equal(HttpMethod.Get, handler.LastRequest?.Method);
+        Assert.Equal(
+            new Uri(TestBaseUri, "movie/550?append_to_response=release_dates"),
+            handler.LastRequest?.RequestUri);
     }
 
     [Theory]
