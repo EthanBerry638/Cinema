@@ -44,7 +44,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var update1 = TestData.NewMovie(
             title: "Updated One",
             posterPath: "/updated1.jpg",
-            id: Guid.Empty,
             tmdbId: existing1.TmdbId,
             overview: "Updated overview 1",
             releaseDateUk: new DateOnly(2026, 11, 15),
@@ -55,7 +54,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var update2 = TestData.NewMovie(
             title: "Updated Two",
             posterPath: "/updated2.jpg",
-            id: Guid.Empty,
             tmdbId: existing2.TmdbId,
             overview: "Updated overview 2",
             releaseDateUk: new DateOnly(2026, 12, 1),
@@ -96,7 +94,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var newNowPlaying = TestData.NewMovie(
             title: "Fight Club",
             posterPath: "/fightclub.jpg",
-            id: Guid.Empty,
             overview: "An insomniac office worker.",
             releaseDateUk: new DateOnly(1999, 11, 12),
             tmdbVoteAverage: 8.4M,
@@ -105,7 +102,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var newUpcomingWithNulls = TestData.NewMovie(
             title: "Untitled Sci-Fi",
             posterPath: null,
-            id: Guid.Empty,
             overview: null,
             releaseDateUk: null,
             tmdbVoteAverage: null,
@@ -121,9 +117,8 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         await using var verifyDb = fixture.CreateDbContext();
         var saved1 = await verifyDb.Movies.SingleAsync(m => m.TmdbId == newNowPlaying.TmdbId, ct);
         var saved2 = await verifyDb.Movies.SingleAsync(m => m.TmdbId == newUpcomingWithNulls.TmdbId, ct);
-        Assert.NotEqual(Guid.Empty, saved1.Id);
-        Assert.NotEqual(Guid.Empty, saved2.Id);
-        Assert.NotEqual(saved1.Id, saved2.Id);
+        Assert.Equal(newNowPlaying.Id, saved1.Id);
+        Assert.Equal(newUpcomingWithNulls.Id, saved2.Id);
         AssertSummaryFieldsEqual(newNowPlaying, saved1);
         Assert.Null(saved1.RuntimeMinutes);
         Assert.Null(saved1.LastSyncedAt);
@@ -171,7 +166,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var unchangedPopulated = TestData.NewMovie(
             title: existingPopulated.Title,
             posterPath: existingPopulated.PosterPath,
-            id: Guid.Empty,
             tmdbId: existingPopulated.TmdbId,
             overview: existingPopulated.Overview,
             releaseDateUk: existingPopulated.ReleaseDateUk,
@@ -182,7 +176,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var unchangedWithNulls = TestData.NewMovie(
             title: existingWithNulls.Title,
             posterPath: null,
-            id: Guid.Empty,
             tmdbId: existingWithNulls.TmdbId,
             overview: null,
             releaseDateUk: null,
@@ -240,7 +233,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var incoming = TestData.NewMovie(
             title: "New Title",
             posterPath: "/new.jpg",
-            id: Guid.Empty,
             tmdbId: hydrated.TmdbId,
             overview: "New overview",
             releaseDateUk: new DateOnly(2026, 11, 14),
@@ -274,7 +266,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var firstTrueThenFalse = TestData.NewMovie(
             title: "Duplicate Movie One",
             posterPath: "/dup1.jpg",
-            id: Guid.Empty,
             overview: "Overview 1",
             releaseDateUk: new DateOnly(2026, 12, 1),
             tmdbVoteAverage: 7.5M,
@@ -283,7 +274,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var duplicateOneFalse = TestData.NewMovie(
             title: "Duplicate Movie One",
             posterPath: "/dup1.jpg",
-            id: Guid.Empty,
             tmdbId: firstTrueThenFalse.TmdbId,
             overview: "Overview 1",
             releaseDateUk: new DateOnly(2026, 12, 1),
@@ -293,7 +283,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var firstFalseThenTrue = TestData.NewMovie(
             title: "Duplicate Movie Two",
             posterPath: "/dup2.jpg",
-            id: Guid.Empty,
             overview: "Overview 2",
             releaseDateUk: new DateOnly(2026, 12, 5),
             tmdbVoteAverage: 8.0M,
@@ -302,7 +291,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var duplicateTwoTrue = TestData.NewMovie(
             title: "Duplicate Movie Two",
             posterPath: "/dup2.jpg",
-            id: Guid.Empty,
             tmdbId: firstFalseThenTrue.TmdbId,
             overview: "Overview 2",
             releaseDateUk: new DateOnly(2026, 12, 5),
@@ -351,7 +339,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var incomingFalseForPlaying = TestData.NewMovie(
             title: alreadyPlaying.Title,
             posterPath: alreadyPlaying.PosterPath,
-            id: Guid.Empty,
             tmdbId: alreadyPlaying.TmdbId,
             overview: alreadyPlaying.Overview,
             releaseDateUk: alreadyPlaying.ReleaseDateUk,
@@ -361,7 +348,6 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         var incomingTrueForNotPlaying = TestData.NewMovie(
             title: notYetPlaying.Title,
             posterPath: notYetPlaying.PosterPath,
-            id: Guid.Empty,
             tmdbId: notYetPlaying.TmdbId,
             overview: notYetPlaying.Overview,
             releaseDateUk: notYetPlaying.ReleaseDateUk,
