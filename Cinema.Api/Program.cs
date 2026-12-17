@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -45,6 +46,14 @@ builder.Services.AddControllers(o => o.Filters.Add<ValidationActionFilter>())
 
 builder.Services.AddScoped<TripService>();
 builder.Services.AddScoped<ITripRepository, TripRepository>();
+
+builder.Services.AddHttpClient<ITmdbClient, TmdbClient>((sp, client) =>
+{
+    var settings = sp.GetRequiredService<IOptions<TmdbSettings>>().Value;
+    client.BaseAddress = new Uri($"{settings.ApiBaseUrl.TrimEnd('/')}/");
+    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.ReadAccessToken);
+    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+});
 
 builder.Services.AddRateLimiter(options =>
 {
