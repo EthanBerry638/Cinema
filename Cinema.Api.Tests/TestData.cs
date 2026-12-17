@@ -5,18 +5,40 @@ namespace Cinema.Api.Tests;
 
 public static class TestData
 {
+    private static int _nextTmdbId = 100_000;
+
     public static User NewUser()
     {
         var id = Guid.NewGuid();
         return new User { Id = id, UserName = $"user-{id}", Email = $"user-email-{id}@test.com" };
     }
 
-    public static Movie NewMovie(string title, string? posterPath = null) => new()
+    public static Movie NewMovie(
+        string title,
+        string? posterPath = null,
+        Guid? id = null,
+        int? tmdbId = null,
+        string? overview = null,
+        DateOnly? releaseDateUk = null,
+        int? runtimeMinutes = null,
+        decimal? tmdbVoteAverage = null,
+        int? tmdbVoteCount = null,
+        DateTime? createdAt = null,
+        DateTime? lastSyncedAt = null,
+        bool isNowPlayingUk = false) => new()
     {
-        Id = Guid.NewGuid(),
-        TmdbId = Random.Shared.Next(),
+        Id = id ?? Guid.NewGuid(),
+        TmdbId = tmdbId ?? Interlocked.Increment(ref _nextTmdbId),
         Title = title,
-        PosterPath = posterPath
+        Overview = overview,
+        PosterPath = posterPath,
+        ReleaseDateUk = releaseDateUk,
+        RuntimeMinutes = runtimeMinutes,
+        TmdbVoteAverage = tmdbVoteAverage,
+        TmdbVoteCount = tmdbVoteCount,
+        CreatedAt = createdAt ?? DateTime.UtcNow,
+        LastSyncedAt = lastSyncedAt,
+        IsNowPlayingUk = isNowPlayingUk
     };
 
     public static Trip NewTrip(
