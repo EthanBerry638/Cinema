@@ -1,5 +1,4 @@
-﻿@using System.Net
-@using Cinema.Web.DTOs
+﻿@using Cinema.Web.DTOs
 @using Cinema.Web.Models
 @using Cinema.Web.Services
 @inject AuthService AuthService
@@ -22,13 +21,13 @@
 
     <label>
         Password:
-        <InputText type="password" autocomplete="password" @bind-Value="_registerModel.Password" />
+        <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.Password" />
         <ValidationMessage For="() => _registerModel.Password" />
     </label>
 
     <label>
         Confirm Password:
-        <InputText type="password" autocomplete="password" @bind-Value="_registerModel.ConfirmPassword" />
+        <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.ConfirmPassword" />
         <ValidationMessage For="() => _registerModel.ConfirmPassword" />
     </label>
 
@@ -41,21 +40,22 @@
 
 @if (_errorMessages.Count > 0)
 {
-    <ul>
+    <ul role="alert">
         @foreach (var errorMessage in _errorMessages)
         {
-            <li role="alert">@errorMessage</li>
+            <li>@errorMessage</li>
         }
     </ul>
 }
 
-<a href='/login'>Already registered? Login</a>
+<a href="/login">Already registered? Login</a>
 
 @code {
     private readonly RegisterFormModel _registerModel = new();
 
+    private readonly List<string> _errorMessages = [];
+
     private bool _isProcessing;
-    private List<string> _errorMessages = [];
 
     protected override void OnInitialized()
     {
@@ -67,7 +67,7 @@
         if (_isProcessing) return;
 
         _isProcessing = true;
-        _errorMessages = [];
+        _errorMessages.Clear();
 
         try
         {
@@ -82,32 +82,25 @@
             }
             else
             {
-                if (registerResult.StatusCode == HttpStatusCode.BadRequest)
-                {
-                    foreach (var kvp in registerResult.ValidationErrors!)
-                    {
-                        var messages = kvp.Value;
-
-                        foreach (var message in messages)
-                        {
-                            if (message.ToLowerInvariant().Contains("username"))
-                            {
-                                _errorMessages.Add(message.Replace("Username", "Email"));
-                                continue;
-                            }
-                            _errorMessages.Add(message);
-                        }
-                    }
-                }
-                else
-                {
-                    _errorMessages.Add(registerResult.ErrorMessage ?? "Something went wrong. Please try again.");
-                }
+                _errorMessages.AddRange(ExtractErrorMessages(registerResult));
             }
         }
         finally
         {
             _isProcessing = false;
         }
+    }
+
+    private static IEnumerable<string> ExtractErrorMessages(ApiResult result)
+    {
+        if (result.ValidationErrors is not { Count: > 0 })
+            return [result.ErrorMessage ?? "Something went wrong. Please try again."];
+
+        return result.ValidationErrors.SelectMany(kvp => kvp.Key switch
+        {
+            "DuplicateUserName" => ["An account with this email already exists."],
+            "InvalidUserName" => ["Please enter a valid email address."],
+            _ => kvp.Value
+        });
     }
 }
