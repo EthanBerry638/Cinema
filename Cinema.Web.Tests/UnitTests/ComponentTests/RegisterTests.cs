@@ -297,7 +297,7 @@ public sealed class RegisterTests : BunitContext
         var passwordInputs = cut.FindAll("input[type='password']");
         Assert.Equal(2, passwordInputs.Count);
         await passwordInputs[0].ChangeAsync(password);
-        await passwordInputs[1].ChangeAsync(confirmPassword);
+        await cut.FindAll("input[type='password']")[1].ChangeAsync(confirmPassword);
     }
 
     private StubHttpMessageHandler RegisterAuthService(
