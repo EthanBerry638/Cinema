@@ -8,51 +8,56 @@
 
 <PageTitle>Register</PageTitle>
 
-<h1>Register</h1>
+<section class="register-page">
+    <div class="card">
+        <h1>Register</h1>
 
-<EditForm Model="_registerModel" OnValidSubmit="HandleRegistration" novalidate>
-    <DataAnnotationsValidator />
+        <EditForm class="form-stack" Model="_registerModel" OnValidSubmit="HandleRegistration" novalidate>
+            <DataAnnotationsValidator />
 
-    <label>
-        Email:
-        <InputText type="email" autocomplete="email" @bind-Value="_registerModel.Email" />
-        <ValidationMessage For="() => _registerModel.Email" />
-    </label>
+            <label class="field">
+                Email:
+                <InputText type="email" autocomplete="email" @bind-Value="_registerModel.Email" />
+                <ValidationMessage For="() => _registerModel.Email" />
+            </label>
 
-    <label>
-        Password:
-        <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.Password" />
-        <ValidationMessage For="() => _registerModel.Password" />
-    </label>
+            <label class="field">
+                Password:
+                <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.Password" />
+                <ValidationMessage For="() => _registerModel.Password" />
+            </label>
 
-    <label>
-        Confirm Password:
-        <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.ConfirmPassword" />
-        <ValidationMessage For="() => _registerModel.ConfirmPassword" />
-    </label>
+            <label class="field">
+                Confirm Password:
+                <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.ConfirmPassword" />
+                <ValidationMessage For="() => _registerModel.ConfirmPassword" />
+            </label>
 
-    <button
-        type="submit"
-        disabled="@_isProcessing">
-        @(_isProcessing ? "Registering" : "Register")
-    </button>
-</EditForm>
+            <button
+                class="btn btn-primary btn-block"
+                type="submit"
+                disabled="@_isProcessing">
+                @(_isProcessing ? "Registering" : "Register")
+            </button>
+        </EditForm>
 
-@if (_errorMessages.Count == 1)
-{
-    <p role="alert">@_errorMessages[0]</p>
-}
-else if (_errorMessages.Count > 1)
-{
-    <ul role="alert">
-        @foreach (var errorMessage in _errorMessages)
+        @if (_errorMessages.Count == 1)
         {
-            <li>@errorMessage</li>
+            <p class="alert alert-danger" role="alert">@_errorMessages[0]</p>
         }
-    </ul>
-}
+        else if (_errorMessages.Count > 1)
+        {
+            <ul class="alert alert-danger" role="alert">
+                @foreach (var errorMessage in _errorMessages)
+                {
+                    <li>@errorMessage</li>
+                }
+            </ul>
+        }
 
-<p>Already registered? <a href="/login">Log in</a></p>
+        <p class="form-footer">Already registered? <a href="/login">Log in</a></p>
+    </div>
+</section>
 
 @code {
     private readonly RegisterFormModel _registerModel = new();

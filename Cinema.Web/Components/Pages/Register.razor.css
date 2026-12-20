@@ -1,0 +1,16 @@
+.register-page {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 1rem;
+}
+
+.card {
+    max-width: 24rem;
+}
+
+h1 {
+    margin: 0;
+    text-align: center;
+}

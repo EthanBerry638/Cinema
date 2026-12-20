@@ -11,30 +11,31 @@
 <PageTitle>Login</PageTitle>
 
 <section class="login-page">
-    <div class="login-card">
+    <div class="card">
         <h1>Login</h1>
 
         @if (Registered && _errorMessage is null)
         {
-            <p role="status">Registration successful! Enter your details here to log in:</p>
+            <p class="alert alert-success" role="status">Registration successful! Enter your details here to log in:</p>
         }
 
-        <EditForm Model="_loginModel" OnValidSubmit="HandleLogin" novalidate>
+        <EditForm class="form-stack" Model="_loginModel" OnValidSubmit="HandleLogin" novalidate>
             <DataAnnotationsValidator />
 
-            <label>
+            <label class="field">
                 Email:
                 <InputText type="email" autocomplete="email" @bind-Value="_loginModel.Email" />
                 <ValidationMessage For="() => _loginModel.Email" />
             </label>
 
-            <label>
+            <label class="field">
                 Password:
                 <InputText type="password" autocomplete="current-password" @bind-Value="_loginModel.Password" />
                 <ValidationMessage For="() => _loginModel.Password" />
             </label>
 
             <button
+                class="btn btn-primary btn-block"
                 type="submit"
                 disabled="@_isProcessing">
                 @(_isProcessing ? "Logging in" : "Log in")
@@ -43,10 +44,10 @@
 
         @if (_errorMessage is not null)
         {
-            <p role="alert">@_errorMessage</p>
+            <p class="alert alert-danger" role="alert">@_errorMessage</p>
         }
 
-        <p>Don't have an account? <a href="/register">Register</a></p>
+        <p class="form-footer">Don't have an account? <a href="/register">Register</a></p>
     </div>
 </section>
 
