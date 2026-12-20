@@ -38,7 +38,11 @@
     </button>
 </EditForm>
 
-@if (_errorMessages.Count > 0)
+@if (_errorMessages.Count == 1)
+{
+    <p role="alert">@_errorMessages[0]</p>
+}
+else if (_errorMessages.Count > 1)
 {
     <ul role="alert">
         @foreach (var errorMessage in _errorMessages)
