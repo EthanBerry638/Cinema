@@ -1,11 +1,113 @@
-﻿@page "/register"
+﻿@using System.Net
+@using Cinema.Web.DTOs
+@using Cinema.Web.Models
+@using Cinema.Web.Services
+@inject AuthService AuthService
+@inject TokenStore TokenStore
+@inject NavigationManager NavigationManager
+@page "/register"
 
 <PageTitle>Register</PageTitle>
 
 <h1>Register</h1>
 
-<EditForm></EditForm>
+<EditForm Model="_registerModel" OnValidSubmit="HandleRegistration" novalidate>
+    <DataAnnotationsValidator />
+
+    <label>
+        Email:
+        <InputText type="email" autocomplete="email" @bind-Value="_registerModel.Email" />
+        <ValidationMessage For="() => _registerModel.Email" />
+    </label>
+
+    <label>
+        Password:
+        <InputText type="password" autocomplete="password" @bind-Value="_registerModel.Password" />
+        <ValidationMessage For="() => _registerModel.Password" />
+    </label>
+
+    <label>
+        Confirm Password:
+        <InputText type="password" autocomplete="password" @bind-Value="_registerModel.ConfirmPassword" />
+        <ValidationMessage For="() => _registerModel.ConfirmPassword" />
+    </label>
+
+    <button
+        type="submit"
+        disabled="@_isProcessing">
+        @(_isProcessing ? "Registering" : "Register")
+    </button>
+</EditForm>
+
+@if (_errorMessages.Count > 0)
+{
+    <ul>
+        @foreach (var errorMessage in _errorMessages)
+        {
+            <li role="alert">@errorMessage</li>
+        }
+    </ul>
+}
+
+<a href='/login'>Already registered? Login</a>
 
 @code {
+    private readonly RegisterFormModel _registerModel = new();
 
+    private bool _isProcessing;
+    private List<string> _errorMessages = [];
+
+    protected override void OnInitialized()
+    {
+        if (TokenStore.Current is not null) NavigationManager.NavigateTo("/", replace: true);
+    }
+
+    private async Task HandleRegistration()
+    {
+        if (_isProcessing) return;
+
+        _isProcessing = true;
+        _errorMessages = [];
+
+        try
+        {
+            _registerModel.Email = _registerModel.Email.Trim();
+
+            var request = new RegisterRequest(_registerModel.Email, _registerModel.Password);
+            var registerResult = await AuthService.Register(request);
+
+            if (registerResult.IsSuccess)
+            {
+                NavigationManager.NavigateTo("/login?registered=true", replace: true);
+            }
+            else
+            {
+                if (registerResult.StatusCode == HttpStatusCode.BadRequest)
+                {
+                    foreach (var kvp in registerResult.ValidationErrors!)
+                    {
+                        var messages = kvp.Value;
+
+                        foreach (var message in messages)
+                        {
+                            if (message.ToLowerInvariant().Contains("username"))
+                            {
+                                _errorMessages.Add(message.Replace("Username", "Email"));
+                                continue;
+                            }
+                            _errorMessages.Add(message);
+                        }
+                    }
+                }
+                else
+                {
+                    _errorMessages.Add(registerResult.ErrorMessage ?? "Something went wrong. Please try again.");
+                }
+            }
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
 }
