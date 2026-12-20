@@ -190,6 +190,31 @@ public sealed class LoginTests : BunitContext
     }
 
     [Fact]
+    public void Login_ShouldRenderLinkToRegister()
+    {
+        RegisterAuthService((_, _) => throw new InvalidOperationException("Login should not be called."));
+        Navigation.NavigateTo("/login");
+
+        var cut = Render<Login>();
+        var registerLink = cut.Find("a[href='/register']");
+
+        Assert.False(string.IsNullOrWhiteSpace(registerLink.TextContent));
+    }
+
+    [Fact]
+    public void Login_ShouldDisplaySuccessfulRegistrationMessage_WhenRegisterRedirectsToLogin()
+    {
+        RegisterAuthService((_, _) => throw new InvalidOperationException("Login should not be called."));
+        Navigation.NavigateTo("/login?registered=true");
+
+        var cut = Render<Login>();
+        var statusMessage = cut.Find("[role='status']");
+
+        Assert.False(string.IsNullOrWhiteSpace(statusMessage.TextContent));
+        Assert.Empty(cut.FindAll("[role='alert']"));
+    }
+
+    [Fact]
     public async Task OnInitialized_ShouldRedirectToRoot_WhenUserIsAlreadySignedIn()
     {
         await _tokenStore.Set(new AuthSession("access-123", "refresh-456", Now.AddMinutes(30), "user@example.com"));

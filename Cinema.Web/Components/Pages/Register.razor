@@ -1,0 +1,115 @@
+﻿@using Cinema.Web.DTOs
+@using Cinema.Web.Models
+@using Cinema.Web.Services
+@inject AuthService AuthService
+@inject TokenStore TokenStore
+@inject NavigationManager NavigationManager
+@page "/register"
+
+<PageTitle>Register</PageTitle>
+
+<section class="register-page">
+    <div class="card">
+        <h1>Register</h1>
+
+        <EditForm class="form-stack" Model="_registerModel" OnValidSubmit="HandleRegistration" novalidate>
+            <DataAnnotationsValidator />
+
+            <label class="field">
+                Email:
+                <InputText type="email" autocomplete="email" @bind-Value="_registerModel.Email" />
+                <ValidationMessage For="() => _registerModel.Email" />
+            </label>
+
+            <label class="field">
+                Password:
+                <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.Password" />
+                <ValidationMessage For="() => _registerModel.Password" />
+            </label>
+
+            <label class="field">
+                Confirm Password:
+                <InputText type="password" autocomplete="new-password" @bind-Value="_registerModel.ConfirmPassword" />
+                <ValidationMessage For="() => _registerModel.ConfirmPassword" />
+            </label>
+
+            <button
+                class="btn btn-primary btn-block"
+                type="submit"
+                disabled="@_isProcessing">
+                @(_isProcessing ? "Registering" : "Register")
+            </button>
+        </EditForm>
+
+        @if (_errorMessages.Count == 1)
+        {
+            <p class="alert alert-danger" role="alert">@_errorMessages[0]</p>
+        }
+        else if (_errorMessages.Count > 1)
+        {
+            <ul class="alert alert-danger" role="alert">
+                @foreach (var errorMessage in _errorMessages)
+                {
+                    <li>@errorMessage</li>
+                }
+            </ul>
+        }
+
+        <p class="form-footer">Already registered? <a href="/login">Log in</a></p>
+    </div>
+</section>
+
+@code {
+    private readonly RegisterFormModel _registerModel = new();
+
+    private readonly List<string> _errorMessages = [];
+
+    private bool _isProcessing;
+
+    protected override void OnInitialized()
+    {
+        if (TokenStore.Current is not null) NavigationManager.NavigateTo("/", replace: true);
+    }
+
+    private async Task HandleRegistration()
+    {
+        if (_isProcessing) return;
+
+        _isProcessing = true;
+        _errorMessages.Clear();
+
+        try
+        {
+            _registerModel.Email = _registerModel.Email.Trim();
+
+            var request = new RegisterRequest(_registerModel.Email, _registerModel.Password);
+            var registerResult = await AuthService.Register(request);
+
+            if (registerResult.IsSuccess)
+            {
+                NavigationManager.NavigateTo("/login?registered=true", replace: true);
+            }
+            else
+            {
+                _errorMessages.AddRange(ExtractErrorMessages(registerResult));
+            }
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+
+    private static IEnumerable<string> ExtractErrorMessages(ApiResult result)
+    {
+        if (result.ValidationErrors is not { Count: > 0 })
+            return [result.ErrorMessage ?? "Something went wrong. Please try again."];
+
+        return result.ValidationErrors.SelectMany(kvp => kvp.Key switch
+        {
+            "DuplicateUserName" => ["An account with this email already exists."],
+            "InvalidUserName" => ["Please enter a valid email address."],
+            _ => kvp.Value
+        });
+    }
+}
