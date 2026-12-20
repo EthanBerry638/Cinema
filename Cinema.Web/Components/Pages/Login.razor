@@ -14,7 +14,7 @@
     <div class="card">
         <h1>Login</h1>
 
-        @if (Registered && _errorMessage is null)
+        @if (Registered && !_dismissedRegisterBanner)
         {
             <p class="alert alert-success" role="status">Registration successful! Enter your details here to log in:</p>
         }
@@ -59,6 +59,7 @@
     private readonly LoginFormModel _loginModel = new();
 
     private bool _isProcessing;
+    private bool _dismissedRegisterBanner;
     private string? _errorMessage;
 
     protected override void OnInitialized()
@@ -71,6 +72,7 @@
         if (_isProcessing) return;
 
         _isProcessing = true;
+        _dismissedRegisterBanner = true;
         _errorMessage = null;
 
         try
