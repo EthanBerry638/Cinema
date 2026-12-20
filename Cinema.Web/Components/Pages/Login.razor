@@ -14,6 +14,11 @@
     <div class="login-card">
         <h1>Login</h1>
 
+        @if (Registered && _errorMessage is null)
+        {
+            <p role="status">Registration successful! Enter your details here to log in:</p>
+        }
+
         <EditForm Model="_loginModel" OnValidSubmit="HandleLogin" novalidate>
             <DataAnnotationsValidator />
 
@@ -40,10 +45,16 @@
         {
             <p role="alert">@_errorMessage</p>
         }
+
+        <a href="/register">Don't have an account? Register</a>
     </div>
 </section>
 
 @code {
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public bool Registered { get; set; }
+
     private readonly LoginFormModel _loginModel = new();
 
     private bool _isProcessing;
