@@ -2,4 +2,20 @@
 
 <PageTitle>Cinema</PageTitle>
 
-<h1>Cinema</h1>
+<section class="home-page">
+    <h1>Now Playing</h1>
+    <div class="movie-grid">
+        @for (var i = 0; i < 10; i++) // Temporary, for display only
+        {
+            <article class="card movie-card">
+                <div class="movie-poster" aria-hidden="true">D2</div>
+                <div class="movie-details">
+                    <h2>Dune: Part Two</h2>
+                    <p class="movie-meta">
+                        <time datetime="2024-03-01">2024</time>
+                    </p>
+                </div>
+            </article>
+        }
+    </div>
+</section>
