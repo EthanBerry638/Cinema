@@ -370,6 +370,157 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
         Assert.True(savedNotYetPlaying.IsNowPlayingUk);
     }
 
+    [Fact]
+    public async Task SyncNowPlaying_ShouldReturn0_WhenTmdbIdsIsEmpty()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var currentlyPlaying = TestData.NewMovie("Currently Playing", isNowPlayingUk: true);
+        var notPlaying = TestData.NewMovie("Not Playing", isNowPlayingUk: false);
+        await isolatedDb.Seed(movies: [currentlyPlaying, notPlaying]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var affected = await repository.SyncNowPlaying(new HashSet<int>(), ct);
+
+        Assert.Equal(0, affected);
+        await using var verifyDb = isolatedDb.CreateDbContext();
+        var savedPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == currentlyPlaying.TmdbId, ct);
+        var savedNotPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == notPlaying.TmdbId, ct);
+        Assert.True(savedPlaying.IsNowPlayingUk);
+        Assert.False(savedNotPlaying.IsNowPlayingUk);
+    }
+
+    [Fact]
+    public async Task SyncNowPlaying_ShouldReturn0_WhenFlagsAlreadyMatch()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var playing1 = TestData.NewMovie("Playing One", isNowPlayingUk: true);
+        var playing2 = TestData.NewMovie("Playing Two", isNowPlayingUk: true);
+        var notPlaying = TestData.NewMovie("Not Playing", isNowPlayingUk: false);
+        await isolatedDb.Seed(movies: [playing1, playing2, notPlaying]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var affected = await repository.SyncNowPlaying(
+            new HashSet<int> { playing1.TmdbId, playing2.TmdbId },
+            ct);
+
+        Assert.Equal(0, affected);
+        await using var verifyDb = isolatedDb.CreateDbContext();
+        var savedPlaying1 = await verifyDb.Movies.SingleAsync(m => m.TmdbId == playing1.TmdbId, ct);
+        var savedPlaying2 = await verifyDb.Movies.SingleAsync(m => m.TmdbId == playing2.TmdbId, ct);
+        var savedNotPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == notPlaying.TmdbId, ct);
+        Assert.True(savedPlaying1.IsNowPlayingUk);
+        Assert.True(savedPlaying2.IsNowPlayingUk);
+        Assert.False(savedNotPlaying.IsNowPlayingUk);
+    }
+
+    [Fact]
+    public async Task SyncNowPlaying_ShouldSetNowPlayingToFalse_WhenMovieNotInIds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var lastSyncedAt = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+        var stillPlaying = TestData.NewMovie("Still Playing", isNowPlayingUk: true);
+        var noLongerPlaying = TestData.NewMovie(
+            title: "No Longer Playing",
+            runtimeMinutes: 124,
+            lastSyncedAt: lastSyncedAt,
+            isNowPlayingUk: true);
+        var alreadyNotPlaying = TestData.NewMovie("Already Not Playing", isNowPlayingUk: false);
+        await isolatedDb.Seed(movies: [stillPlaying, noLongerPlaying, alreadyNotPlaying]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var affected = await repository.SyncNowPlaying(new HashSet<int> { stillPlaying.TmdbId }, ct);
+
+        Assert.Equal(1, affected);
+        await using var verifyDb = isolatedDb.CreateDbContext();
+        var savedStillPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == stillPlaying.TmdbId, ct);
+        var savedNoLongerPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == noLongerPlaying.TmdbId, ct);
+        var savedAlreadyNotPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == alreadyNotPlaying.TmdbId, ct);
+        Assert.True(savedStillPlaying.IsNowPlayingUk);
+        Assert.False(savedNoLongerPlaying.IsNowPlayingUk);
+        Assert.Equal("No Longer Playing", savedNoLongerPlaying.Title);
+        Assert.Equal(124, savedNoLongerPlaying.RuntimeMinutes);
+        Assert.Equal(lastSyncedAt, savedNoLongerPlaying.LastSyncedAt);
+        Assert.False(savedAlreadyNotPlaying.IsNowPlayingUk);
+    }
+
+    [Fact]
+    public async Task SyncNowPlaying_ShouldSetNowPlayingToTrue_WhenMovieIsNotPlaying()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var alreadyPlaying = TestData.NewMovie("Already Playing", isNowPlayingUk: true);
+        var newlyPlaying = TestData.NewMovie("Newly Playing", isNowPlayingUk: false);
+        var staysNotPlaying = TestData.NewMovie("Stays Not Playing", isNowPlayingUk: false);
+        await isolatedDb.Seed(movies: [alreadyPlaying, newlyPlaying, staysNotPlaying]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var affected = await repository.SyncNowPlaying(
+            new HashSet<int> { alreadyPlaying.TmdbId, newlyPlaying.TmdbId },
+            ct);
+
+        Assert.Equal(1, affected);
+        await using var verifyDb = isolatedDb.CreateDbContext();
+        var savedAlreadyPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == alreadyPlaying.TmdbId, ct);
+        var savedNewlyPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == newlyPlaying.TmdbId, ct);
+        var savedStaysNotPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == staysNotPlaying.TmdbId, ct);
+        Assert.True(savedAlreadyPlaying.IsNowPlayingUk);
+        Assert.True(savedNewlyPlaying.IsNowPlayingUk);
+        Assert.False(savedStaysNotPlaying.IsNowPlayingUk);
+    }
+
+    [Fact]
+    public async Task SyncNowPlaying_ShouldIgnoreUnknownIds_WhenIdsDoNotExistInDb()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var existingPlaying = TestData.NewMovie("Existing Playing", isNowPlayingUk: true);
+        var existingNotPlaying = TestData.NewMovie("Existing Not Playing", isNowPlayingUk: false);
+        var unknownTmdbId = TestData.NewMovie("Not Seeded").TmdbId;
+        await isolatedDb.Seed(movies: [existingPlaying, existingNotPlaying]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var affected = await repository.SyncNowPlaying(
+            new HashSet<int> { existingPlaying.TmdbId, unknownTmdbId },
+            ct);
+
+        Assert.Equal(0, affected);
+        await using var verifyDb = isolatedDb.CreateDbContext();
+        Assert.Equal(2, await verifyDb.Movies.CountAsync(ct));
+        var savedPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == existingPlaying.TmdbId, ct);
+        var savedNotPlaying = await verifyDb.Movies.SingleAsync(m => m.TmdbId == existingNotPlaying.TmdbId, ct);
+        Assert.True(savedPlaying.IsNowPlayingUk);
+        Assert.False(savedNotPlaying.IsNowPlayingUk);
+    }
+
+    [Fact]
+    public async Task SyncNowPlaying_ShouldThrowOperationCanceledException_WhenTokenIsCancelled()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var movie = TestData.NewMovie("Cancelled Movie", isNowPlayingUk: false);
+        await isolatedDb.Seed(movies: [movie]);
+        var cancelledCt = new CancellationToken(canceled: true);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => repository.SyncNowPlaying(new HashSet<int> { movie.TmdbId }, cancelledCt));
+    }
+
     private static void AssertSummaryFieldsEqual(Movie expected, Movie actual, bool checkReleaseDate = true)
     {
         Assert.Equal(expected.TmdbId, actual.TmdbId);
