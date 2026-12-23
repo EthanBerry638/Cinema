@@ -61,4 +61,9 @@ public sealed class MovieRepository(CinemaDbContext db) : IMovieRepository
                 (NOT "Movies"."IsNowPlayingUk" AND EXCLUDED."IsNowPlayingUk")
             """, ct);
     }
+
+    public async Task<int> SyncNowPlaying(IReadOnlySet<int> tmdbIds, CancellationToken ct)
+    {
+        throw new NotImplementedException();
+    }
 }
