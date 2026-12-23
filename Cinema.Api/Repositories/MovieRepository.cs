@@ -64,6 +64,13 @@ public sealed class MovieRepository(CinemaDbContext db) : IMovieRepository
 
     public async Task<int> SyncNowPlaying(IReadOnlySet<int> tmdbIds, CancellationToken ct)
     {
-        throw new NotImplementedException();
+        if (tmdbIds.Count == 0) return 0;
+
+        var ids = tmdbIds.ToArray();
+
+        return await _db.Movies
+            .Where(m => m.IsNowPlayingUk != ids.Contains(m.TmdbId))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.IsNowPlayingUk, m => !m.IsNowPlayingUk), ct);
     }
 }
