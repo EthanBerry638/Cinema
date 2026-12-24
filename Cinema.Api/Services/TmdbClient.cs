@@ -40,7 +40,9 @@ public sealed class TmdbClient(HttpClient httpClient) : ITmdbClient
             _ => null
         };
 
-        if (errorStatus is not null) return TmdbResult<T>.Fail(errorStatus.Value);
+        var retryAfter = errorStatus is TmdbStatus.RateLimited ? response.Headers.RetryAfter?.Delta : null;
+
+        if (errorStatus is not null) return TmdbResult<T>.Fail(errorStatus.Value, retryAfter);
 
         response.EnsureSuccessStatusCode();
 
