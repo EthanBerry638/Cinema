@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace Cinema.Api.Services;
 
-public sealed class TmdbSyncService (
+public sealed class TmdbSyncService(
     ITmdbClient tmdbClient,
     IMovieRepository movieRepository,
     IOptions<TmdbSyncSettings> syncSettings,
@@ -16,93 +16,93 @@ public sealed class TmdbSyncService (
 {
     private readonly ITmdbClient _tmdbClient = tmdbClient;
     private readonly IMovieRepository _movieRepository = movieRepository;
-    private readonly IOptions<TmdbSyncSettings> _syncSettings = syncSettings;
+    private readonly TmdbSyncSettings _syncSettings = syncSettings.Value;
     private readonly TimeProvider _timeProvider = timeProvider;
-    private readonly ILogger _logger = logger;
+    private readonly ILogger<TmdbSyncService> _logger = logger;
 
     public async Task SyncNowPlaying(CancellationToken ct)
     {
-        var tmdMovies = new List<TmdbMovieResponse>();
+        var tmdbMovies = new List<TmdbMovieResponse>();
         var retryCount = 0;
         var isComplete = false;
 
-        for (int i = 1; i <= _syncSettings.Value.MaxPages; i++)
+        for (var page = 1; page <= _syncSettings.MaxPages; page++)
         {
             TmdbResult<TmdbMovieListResponse> pagedResult;
 
             try
             {
-                pagedResult = await _tmdbClient.GetNowPlaying(i, ct);
+                pagedResult = await _tmdbClient.GetNowPlaying(page, ct);
 
                 if (pagedResult.Status is TmdbStatus.NotFound or TmdbStatus.Unauthorized)
                 {
-                    _logger.LogError("Encountered an error when contacting TMDB"); // Also could be a better message
-                    if (i == 1) return;
+                    _logger.LogError(
+                        "TMDB now-playing sync failed on page {Page} with status {Status}.",
+                        page,
+                        pagedResult.Status);
                     break;
                 }
             }
-            catch (HttpRequestException)
+            catch (HttpRequestException ex)
             {
-                _logger.LogError("Encountered an unexpected error when contacting TMDB"); // Probably could be better message
-                if (i == 1) return;
+                _logger.LogError(
+                    ex,
+                    "Unexpected HTTP error fetching TMDB now-playing page {Page}.",
+                    page);
                 break;
             }
 
             if (pagedResult.IsSuccess)
             {
                 retryCount = 0;
-                tmdMovies.AddRange(pagedResult.Data.Results);
-                if (i == _syncSettings.Value.MaxPages || i == pagedResult.Data.TotalPages) isComplete = true;
-                if (i >= pagedResult.Data.TotalPages) break;
+                tmdbMovies.AddRange(pagedResult.Data.Results);
+                if (page == _syncSettings.MaxPages || page >= pagedResult.Data.TotalPages) isComplete = true;
+                if (page >= pagedResult.Data.TotalPages) break;
 
-                if (i == _syncSettings.Value.MaxPages && pagedResult.Data.TotalPages > _syncSettings.Value.MaxPages)
+                if (page == _syncSettings.MaxPages && pagedResult.Data.TotalPages > _syncSettings.MaxPages)
                 {
                     _logger.LogWarning(
-                        "{DataTotalPages} pages were available. Only {I} pages were fetched",
+                        "TMDB now-playing returned {TotalPages} pages; capped at {MaxPages}.",
                         pagedResult.Data.TotalPages,
-                        i);
+                        page);
                 }
                 continue;
             }
 
-            if (pagedResult.Status is TmdbStatus.RateLimited)
+            if (retryCount >= _syncSettings.MaxRateLimitRetries)
             {
-                if (retryCount >= _syncSettings.Value.MaxRateLimitRetries)
-                {
-                    _logger.LogWarning(
-                        "TMDB rate limit retries ({MaxRetries}) exhausted on page {Page}.",
-                        _syncSettings.Value.MaxRateLimitRetries,
-                        i);
-                    break;
-                }
-
-                i--;
-                retryCount++;
-
-                if (pagedResult.RetryAfter is null)
-                {
-                    await Task.Delay(_syncSettings.Value.DefaultRetryAfter, _timeProvider, ct);
-                }
-                else
-                {
-                    var clampedRetryAfter = pagedResult.RetryAfter > _syncSettings.Value.MaxRetryAfter
-                        ? _syncSettings.Value.MaxRetryAfter
-                        : pagedResult.RetryAfter ?? _syncSettings.Value.DefaultRetryAfter;
-                    await Task.Delay(clampedRetryAfter, _timeProvider, ct);
-                }
+                _logger.LogWarning(
+                    "TMDB rate limit retries ({MaxRetries}) exhausted on page {Page}.",
+                    _syncSettings.MaxRateLimitRetries,
+                    page);
+                break;
             }
-            else return;
-        }
 
-        if (tmdMovies.Count == 0) return;
+            page--;
+            retryCount++;
+
+            if (pagedResult.RetryAfter is null)
+            {
+                await Task.Delay(_syncSettings.DefaultRetryAfter, _timeProvider, ct);
+            }
+            else
+            {
+                var clampedRetryAfter = pagedResult.RetryAfter > _syncSettings.MaxRetryAfter
+                    ? _syncSettings.MaxRetryAfter
+                    : pagedResult.RetryAfter ?? _syncSettings.DefaultRetryAfter;
+                await Task.Delay(clampedRetryAfter, _timeProvider, ct);
+            }
+        }
 
         var movies = new List<Movie>();
 
-        foreach (var tmdbMovie in tmdMovies)
+        foreach (var tmdbMovie in tmdbMovies)
         {
             if (string.IsNullOrWhiteSpace(tmdbMovie.Title))
             {
-                _logger.LogWarning("Title is null or empty");
+                _logger.LogWarning(
+                    "Skipping TMDB movie {TmdbId} with blank title.",
+                    tmdbMovie.Id);
                 continue;
             }
 
@@ -123,8 +123,18 @@ public sealed class TmdbSyncService (
             movies.Add(movie);
         }
 
-        await _movieRepository.UpsertSummary(movies, ct);
-        var uniqueIds = movies.Select(m => m.TmdbId).ToHashSet();
-        if (isComplete) await _movieRepository.SyncNowPlaying(uniqueIds, ct);
+        if (movies.Count == 0) return;
+
+        var upserted = await _movieRepository.UpsertSummary(movies, ct);
+        var synced = isComplete
+            ? await _movieRepository.SyncNowPlaying(movies.Select(m => m.TmdbId).ToHashSet(), ct)
+            : 0;
+
+        _logger.LogInformation(
+            "TMDB now-playing sync finished (Complete: {IsComplete}): fetched {Fetched}, upserted {Upserted}, flags updated {Synced}.",
+            isComplete,
+            movies.Count,
+            upserted,
+            synced);
     }
 }
