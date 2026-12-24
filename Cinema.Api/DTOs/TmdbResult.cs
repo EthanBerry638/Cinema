@@ -11,5 +11,5 @@ public record TmdbResult<T>(
     public bool IsSuccess => Status == TmdbStatus.Success;
 
     public static TmdbResult<T> Ok(T data) => new(TmdbStatus.Success, data, null);
-    public static TmdbResult<T> Fail(TmdbStatus status, TimeSpan? retryAfter) => new(status, default, retryAfter);
+    public static TmdbResult<T> Fail(TmdbStatus status, TimeSpan? retryAfter = null) => new(status, default, retryAfter);
 }
