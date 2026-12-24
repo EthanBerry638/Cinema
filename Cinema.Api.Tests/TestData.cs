@@ -111,4 +111,20 @@ public static class TestData
             watchedAt ?? new DateTime(2026, 12, 12, 19, 30, 0, DateTimeKind.Utc),
             pricePaid,
             notes);
+
+    public static TmdbMovieResponse NewTmdbMovieResponse(
+        string title = "Test Movie",
+        int? id = null,
+        string? overview = "Test overview",
+        string? posterPath = "/poster.jpg",
+        string? releaseDate = "2026-12-01",
+        decimal? voteAverage = 7.5M,
+        int? voteCount = 100) => new(
+            id ?? Interlocked.Increment(ref _nextTmdbId),
+            title,
+            overview,
+            posterPath,
+            releaseDate,
+            voteAverage,
+            voteCount);
 }
