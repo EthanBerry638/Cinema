@@ -26,6 +26,11 @@ builder.Services.AddOptions<TmdbSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+builder.Services.AddOptions<TmdbSyncSettings>()
+    .BindConfiguration(TmdbSyncSettings.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
 builder.Services.AddOptions<TripRateLimitSettings>()
     .BindConfiguration(TripRateLimitSettings.SectionName)
     .ValidateDataAnnotations()
