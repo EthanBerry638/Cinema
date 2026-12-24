@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using Cinema.Api.DTOs;
 using Cinema.Api.Services;
@@ -202,6 +203,7 @@ public sealed class TmdbClientTests
         Assert.False(result.IsSuccess);
         Assert.Equal(TmdbStatus.NotFound, result.Status);
         Assert.Null(result.Data);
+        Assert.Null(result.RetryAfter);
     }
 
     [Theory]
@@ -216,11 +218,13 @@ public sealed class TmdbClientTests
         Assert.False(result.IsSuccess);
         Assert.Equal(TmdbStatus.Unauthorized, result.Status);
         Assert.Null(result.Data);
+        Assert.Null(result.RetryAfter);
     }
 
     [Theory]
     [MemberData(nameof(Endpoints))]
-    public async Task TmdbClient_ShouldReturnRateLimitedWithNullData_WhenTmdbReturns429(string endpoint)
+    public async Task TmdbClient_ShouldReturnRateLimitedWithNullRetryAfter_When429HasNoRetryAfterHeader(
+        string endpoint)
     {
         var ct = TestContext.Current.CancellationToken;
         var (client, _) = CreateClient((_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
@@ -230,6 +234,29 @@ public sealed class TmdbClientTests
         Assert.False(result.IsSuccess);
         Assert.Equal(TmdbStatus.RateLimited, result.Status);
         Assert.Null(result.Data);
+        Assert.Null(result.RetryAfter);
+    }
+
+    [Theory]
+    [MemberData(nameof(Endpoints))]
+    public async Task TmdbClient_ShouldReturnRateLimitedWithRetryAfter_When429IncludesRetryAfterHeader(
+        string endpoint)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var retryAfter = TimeSpan.FromSeconds(5);
+        var (client, _) = CreateClient((_, _) =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(retryAfter);
+            return response;
+        });
+
+        var result = await EndpointInvokers[endpoint](client, ct);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(TmdbStatus.RateLimited, result.Status);
+        Assert.Null(result.Data);
+        Assert.Equal(retryAfter, result.RetryAfter);
     }
 
     [Theory]
@@ -258,7 +285,7 @@ public sealed class TmdbClientTests
     }
 
     private static TmdbResult<object> ToObjectResult<T>(TmdbResult<T> result) =>
-        new(result.Status, result.Data);
+        new(result.Status, result.Data, result.RetryAfter);
 
     private static (TmdbClient Client, StubHttpMessageHandler Handler) CreateClient(
         Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> responder)
