@@ -36,13 +36,16 @@ public sealed class NowPlayingSyncWorkerTests
     public async Task NowPlayingSyncWorker_ShouldExitCleanlyWithoutThrowingOrLogging_WhenTokenCancelled()
     {
         var ct = TestContext.Current.CancellationToken;
+        var timeProvider = new SignalingTimeProvider();
         var (worker, provider, mockTmdb, logger) = CreateWorker(
             enabled: true,
             startupDelay: TimeSpan.FromMinutes(1),
-            interval: TimeSpan.FromHours(6));
+            interval: TimeSpan.FromHours(6),
+            timeProvider: timeProvider);
         await using var _ = provider;
 
         await worker.StartAsync(ct);
+        await timeProvider.DelayEntered.WaitAsync(TimeSpan.FromSeconds(5), ct);
         await worker.StopAsync(ct);
         await worker.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5), ct);
 
@@ -91,7 +94,8 @@ public sealed class NowPlayingSyncWorkerTests
         FakeLogger<NowPlayingSyncWorker> Logger) CreateWorker(
         bool enabled,
         TimeSpan startupDelay,
-        TimeSpan interval)
+        TimeSpan interval,
+        TimeProvider? timeProvider = null)
     {
         var settings = new TmdbSyncSettings
         {
@@ -103,6 +107,7 @@ public sealed class NowPlayingSyncWorkerTests
             DefaultRetryAfter = TimeSpan.FromSeconds(5),
             MaxRetryAfter = TimeSpan.FromMinutes(1)
         };
+        var resolvedTimeProvider = timeProvider ?? TimeProvider.System;
         var mockTmdb = new Mock<ITmdbClient>();
         var mockRepo = new Mock<IMovieRepository>();
         var logger = new FakeLogger<NowPlayingSyncWorker>();
@@ -111,7 +116,7 @@ public sealed class NowPlayingSyncWorkerTests
         services.AddSingleton(mockTmdb.Object);
         services.AddSingleton(mockRepo.Object);
         services.AddSingleton(Options.Create(settings));
-        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(resolvedTimeProvider);
         services.AddSingleton<ILogger<TmdbSyncService>>(NullLogger<TmdbSyncService>.Instance);
         services.AddScoped<TmdbSyncService>();
 
@@ -119,9 +124,35 @@ public sealed class NowPlayingSyncWorkerTests
         var worker = new NowPlayingSyncWorker(
             provider.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(settings),
-            TimeProvider.System,
+            resolvedTimeProvider,
             logger);
 
         return (worker, provider, mockTmdb, logger);
+    }
+
+    private sealed class SignalingTimeProvider : TimeProvider
+    {
+        private readonly TaskCompletionSource _delayEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task DelayEntered => _delayEntered.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _delayEntered.TrySetResult();
+            return NoOpTimer.Instance;
+        }
+
+        private sealed class NoOpTimer : ITimer
+        {
+            public static readonly NoOpTimer Instance = new();
+
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 }
