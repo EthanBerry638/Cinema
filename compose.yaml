@@ -14,7 +14,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /https/cinema.pem
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /https/cinema.key
       ConnectionStrings__Cinema: "Host=db;Port=5432;Database=${POSTGRES_DB:-cinema};Username=${POSTGRES_USER:-cinema};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
-      Tmdb__ReadAccessToken: ${Tmdb__ReadAccesstoken:?Set Tmdb__ReadAccessToken in .env}
+      Tmdb__ReadAccessToken: ${Tmdb__ReadAccessToken:?Set Tmdb__ReadAccessToken in .env}
     volumes:
       - ./.certs:/https:ro
     depends_on:
