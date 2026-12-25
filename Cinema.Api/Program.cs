@@ -9,6 +9,7 @@ using Cinema.Api.Models;
 using Cinema.Api.Repositories;
 using Cinema.Api.Services;
 using Cinema.Api.Settings;
+using Cinema.Api.Workers;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -49,8 +50,14 @@ builder.Services.AddAuthorization();
 builder.Services.AddControllers(o => o.Filters.Add<ValidationActionFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+builder.Services.AddSingleton(TimeProvider.System);
+
 builder.Services.AddScoped<TripService>();
+builder.Services.AddScoped<TmdbSyncService>();
+builder.Services.AddHostedService<NowPlayingSyncWorker>();
+
 builder.Services.AddScoped<ITripRepository, TripRepository>();
+builder.Services.AddScoped<IMovieRepository, MovieRepository>();
 
 builder.Services.AddHttpClient<ITmdbClient, TmdbClient>((sp, client) =>
 {
