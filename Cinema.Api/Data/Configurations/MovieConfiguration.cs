@@ -14,6 +14,5 @@ public sealed class MovieConfiguration : IEntityTypeConfiguration<Movie>
         builder.Property(m => m.PosterPath).HasMaxLength(200);
         builder.Property(m => m.TmdbVoteAverage).HasPrecision(3, 1);
         builder.Property(m => m.CreatedAt).IsRequired();
-        builder.Property(m => m.LastSyncedAt).IsRequired();
     }
 }
