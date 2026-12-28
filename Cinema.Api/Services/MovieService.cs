@@ -19,9 +19,9 @@ public sealed class MovieService(IMovieRepository movieRepository, IOptions<Tmdb
     {
         CursorCodec.TryDecodeMovie(cursor, out var after);
 
-        if (string.IsNullOrWhiteSpace(search)) search = null;
+        var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
 
-        var movies = await _movieRepository.GetMovies(limit + 1, after, search?.Trim(), ct);
+        var movies = await _movieRepository.GetMovies(limit + 1, after, normalizedSearch, ct);
 
         var hasMore = movies.Count > limit;
 
