@@ -84,6 +84,22 @@ public static class TestData
             notes,
             createdAt ?? DateTime.UtcNow);
 
+    public static MovieSummary NewMovieSummary(
+        string title = "Test Movie",
+        string? posterPath = "/poster.jpg",
+        DateOnly? releaseDateUk = null,
+        decimal? tmdbVoteAverage = 7.5M,
+        int? tmdbVoteCount = 100,
+        bool isNowPlayingUk = false,
+        Guid? id = null) => new(
+            id ?? Guid.NewGuid(),
+            title,
+            posterPath,
+            releaseDateUk,
+            tmdbVoteAverage,
+            tmdbVoteCount,
+            isNowPlayingUk);
+
     public static CreateTripRequest NewCreateTripRequest(
         Guid? movieId = null,
         string cinemaName = "Odeon Leicester Square",
