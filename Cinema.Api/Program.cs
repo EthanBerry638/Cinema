@@ -53,6 +53,7 @@ builder.Services.AddControllers(o => o.Filters.Add<ValidationActionFilter>())
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddScoped<TripService>();
+builder.Services.AddScoped<MovieService>();
 builder.Services.AddScoped<TmdbSyncService>();
 builder.Services.AddHostedService<NowPlayingSyncWorker>();
 

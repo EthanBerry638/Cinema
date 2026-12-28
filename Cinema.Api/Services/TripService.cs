@@ -100,15 +100,10 @@ public sealed class TripService(ITripRepository tripRepository, IOptions<TmdbSet
             trip.Id,
             trip.MovieId,
             trip.Title,
-            BuildPosterUrl(trip.PosterPath),
+            PosterUrlBuilder.Build(_posterBaseUrl, trip.PosterPath),
             trip.WatchedAt,
             trip.CinemaName,
             trip.Format,
             trip.PricePaid,
             trip.Notes);
-
-    private string? BuildPosterUrl(string? posterPath) =>
-        string.IsNullOrWhiteSpace(posterPath)
-            ? null
-            : $"{_posterBaseUrl}/{posterPath.TrimStart('/')}";
 }

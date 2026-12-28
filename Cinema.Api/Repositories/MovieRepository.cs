@@ -1,4 +1,5 @@
 ﻿using Cinema.Api.Data;
+using Cinema.Api.DTOs;
 using Cinema.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -72,5 +73,60 @@ public sealed class MovieRepository(CinemaDbContext db) : IMovieRepository
             .Where(m => m.IsNowPlayingUk != ids.Contains(m.TmdbId))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(m => m.IsNowPlayingUk, m => !m.IsNowPlayingUk), ct);
+    }
+
+    public async Task<List<MovieSummary>> GetMovies(int limit, MovieCursor? after, string? search, CancellationToken ct)
+    {
+        IQueryable<Movie> query = _db.Movies;
+
+        if (search is not null)
+        {
+            var escaped = search
+                .Replace(@"\", @"\\")
+                .Replace("%", @"\%")
+                .Replace("_", @"\_");
+
+            var pattern = $"%{escaped}%";
+
+            query = query.Where(m => EF.Functions.ILike(m.Title, pattern, @"\"));
+        }
+
+        if (after is not null)
+        {
+            query = query.Where(m => string.Compare(m.Title, after.Title) >= 0);
+
+            if (after.ReleaseDateUk is not null)
+            {
+                query = query.Where(m =>
+                    string.Compare(m.Title, after.Title) > 0 ||
+                    (m.Title == after.Title && (
+                        m.ReleaseDateUk < after.ReleaseDateUk ||
+                        m.ReleaseDateUk == null ||
+                        (m.ReleaseDateUk == after.ReleaseDateUk && m.Id.CompareTo(after.MovieId) < 0))));
+            }
+            else
+            {
+                query = query.Where(m =>
+                    string.Compare(m.Title, after.Title) > 0 ||
+                    m.Title == after.Title &&
+                    m.ReleaseDateUk == null && m.Id.CompareTo(after.MovieId) < 0);
+            }
+        }
+
+        return await query
+            .OrderBy(m => m.Title)
+            .ThenByDescending(m => m.ReleaseDateUk.HasValue)
+            .ThenByDescending(m => m.ReleaseDateUk)
+            .ThenByDescending(m => m.Id)
+            .Take(limit)
+            .Select(m => new MovieSummary(
+                m.Id,
+                m.Title,
+                m.PosterPath,
+                m.ReleaseDateUk,
+                m.TmdbVoteAverage,
+                m.TmdbVoteCount,
+                m.IsNowPlayingUk))
+            .ToListAsync(cancellationToken: ct);
     }
 }
