@@ -70,6 +70,11 @@ namespace Cinema.Api.Migrations
                     b.HasIndex("TmdbId")
                         .IsUnique();
 
+                    b.HasIndex("Title", "ReleaseDateUk", "Id")
+                        .IsDescending(false, true, true);
+
+                    NpgsqlIndexBuilderExtensions.HasNullSortOrder(b.HasIndex("Title", "ReleaseDateUk", "Id"), new[] { NullSortOrder.Unspecified, NullSortOrder.NullsLast, NullSortOrder.Unspecified });
+
                     b.ToTable("Movies");
                 });
 
