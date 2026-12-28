@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Cinema.Api.DTOs;
+using Cinema.Api.Models;
 
 namespace Cinema.Api.Helpers;
 
@@ -43,5 +44,15 @@ public static class CursorCodec
 
         cursor = decoded;
         return true;
+    }
+
+    public static string EncodeMovie(MovieCursor cursor)
+    {
+        throw new NotImplementedException();
+    }
+
+    public static bool TryDecodeMovie(string? raw, [NotNullWhen(true)] out MovieCursor? cursor)
+    {
+        throw new NotImplementedException();
     }
 }
