@@ -1,5 +1,6 @@
 ﻿using Cinema.Api.Data;
 using Cinema.Api.Models;
+using Cinema.Api.DTOs;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cinema.Api.Repositories;
@@ -72,5 +73,10 @@ public sealed class MovieRepository(CinemaDbContext db) : IMovieRepository
             .Where(m => m.IsNowPlayingUk != ids.Contains(m.TmdbId))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(m => m.IsNowPlayingUk, m => !m.IsNowPlayingUk), ct);
+    }
+
+    public async Task<List<MovieSummary>> GetMovies(int limit, MovieCursor? after, string? search, CancellationToken ct)
+    {
+        throw new NotImplementedException();
     }
 }
