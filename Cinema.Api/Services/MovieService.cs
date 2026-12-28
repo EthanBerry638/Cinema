@@ -1,4 +1,5 @@
 ﻿using Cinema.Api.DTOs;
+using Cinema.Api.Helpers;
 using Cinema.Api.Repositories;
 using Cinema.Api.Settings;
 using Microsoft.Extensions.Options;
@@ -16,6 +17,33 @@ public sealed class MovieService(IMovieRepository movieRepository, IOptions<Tmdb
         string? search,
         CancellationToken ct)
     {
-        throw new NotImplementedException();
+        CursorCodec.TryDecodeMovie(cursor, out var after);
+
+        if (string.IsNullOrWhiteSpace(search)) search = null;
+
+        var movies = await _movieRepository.GetMovies(limit + 1, after, search?.Trim(), ct);
+
+        var hasMore = movies.Count > limit;
+
+        var items = movies
+            .Take(limit)
+            .Select(ToResponse)
+            .ToList();
+
+        if (!hasMore) return new PagedResponse<MovieSummaryResponse>(items, false, null);
+
+        var last = movies[limit - 1];
+        var nextCursor = CursorCodec.EncodeMovie(new MovieCursor(last.Title, last.ReleaseDateUk, last.Id));
+        return new PagedResponse<MovieSummaryResponse>(items, true, nextCursor);
     }
+
+    private MovieSummaryResponse ToResponse(MovieSummary movie) =>
+        new(
+            movie.Id,
+            movie.Title,
+            PosterUrlBuilder.Build(_posterBaseUrl, movie.PosterPath),
+            movie.ReleaseDateUk,
+            movie.TmdbVoteAverage,
+            movie.TmdbVoteCount,
+            movie.IsNowPlayingUk);
 }
