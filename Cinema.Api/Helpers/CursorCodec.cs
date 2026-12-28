@@ -16,21 +16,7 @@ public static class CursorCodec
     {
         cursor = null;
 
-        if (string.IsNullOrWhiteSpace(raw)) return false;
-
-        TripCursor? decoded;
-
-        try
-        {
-            var rawBytes = Base64Url.DecodeFromChars(raw);
-            decoded = JsonSerializer.Deserialize<TripCursor>(rawBytes);
-        }
-        catch (Exception ex) when (ex is FormatException or JsonException)
-        {
-            return false;
-        }
-
-        if (decoded is null) return false;
+        if (!TryDecode<TripCursor>(raw, out var decoded)) return false;
 
         if (decoded.TripId == Guid.Empty ||
             decoded.CreatedAt.Kind is not DateTimeKind.Utc ||
@@ -52,24 +38,13 @@ public static class CursorCodec
     {
         cursor = null;
 
-        if (string.IsNullOrWhiteSpace(raw)) return false;
+        if (!TryDecode<MovieCursor>(raw, out var decoded)) return false;
 
-        MovieCursor? decoded;
-
-        try
-        {
-            var rawBytes = Base64Url.DecodeFromChars(raw);
-            decoded = JsonSerializer.Deserialize<MovieCursor>(rawBytes);
-        }
-        catch (Exception ex) when (ex is FormatException or JsonException)
+        if (decoded.MovieId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(decoded.Title))
         {
             return false;
         }
-
-        if (decoded is null) return false;
-
-        if (decoded.MovieId == Guid.Empty ||
-            string.IsNullOrWhiteSpace(decoded.Title)) return false;
 
         cursor = decoded;
         return true;
@@ -79,5 +54,25 @@ public static class CursorCodec
     {
         var json = JsonSerializer.SerializeToUtf8Bytes(cursor);
         return Base64Url.EncodeToString(json);
+    }
+
+    private static bool TryDecode<T>(string? raw, [NotNullWhen(true)] out T? decoded)
+        where T : class
+    {
+        decoded = null;
+
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        try
+        {
+            var rawBytes = Base64Url.DecodeFromChars(raw);
+            decoded = JsonSerializer.Deserialize<T>(rawBytes);
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException)
+        {
+            return false;
+        }
+
+        return decoded is not null;
     }
 }
