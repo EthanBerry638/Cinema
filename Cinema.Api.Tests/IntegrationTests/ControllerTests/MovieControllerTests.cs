@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using Cinema.Api.Data;
 using Cinema.Api.DTOs;
 using Cinema.Api.DTOs.Validators;
-using Cinema.Api.Repositories;
 using Cinema.Api.Settings;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -13,7 +12,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Moq;
 
 namespace Cinema.Api.Tests.IntegrationTests.ControllerTests;
 
@@ -93,8 +91,7 @@ public sealed class MovieControllerTests(PostgresFixture fixture, CinemaApiFacto
 
         using var firstResponse = await client.GetAsync($"{MoviesUrl}?limit=2", ct);
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
-        var firstPage = await firstResponse.Content.ReadFromJsonAsync<PagedResponse<MovieSummaryResponse>>(
-            ct);
+        var firstPage = await firstResponse.Content.ReadFromJsonAsync<PagedResponse<MovieSummaryResponse>>(ct);
 
         Assert.NotNull(firstPage);
         Assert.Equal([alien.Id, batman.Id], firstPage.Items.Select(m => m.Id));
@@ -103,8 +100,7 @@ public sealed class MovieControllerTests(PostgresFixture fixture, CinemaApiFacto
 
         using var secondResponse = await client.GetAsync($"{MoviesUrl}?limit=2&cursor={firstPage.NextCursor}", ct);
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
-        var secondPage = await secondResponse.Content.ReadFromJsonAsync<PagedResponse<MovieSummaryResponse>>(
-            ct);
+        var secondPage = await secondResponse.Content.ReadFromJsonAsync<PagedResponse<MovieSummaryResponse>>(ct);
 
         Assert.NotNull(secondPage);
         Assert.Equal([casablanca.Id, dune.Id], secondPage.Items.Select(m => m.Id));
@@ -113,8 +109,7 @@ public sealed class MovieControllerTests(PostgresFixture fixture, CinemaApiFacto
 
         using var thirdResponse = await client.GetAsync($"{MoviesUrl}?limit=2&cursor={secondPage.NextCursor}", ct);
         Assert.Equal(HttpStatusCode.OK, thirdResponse.StatusCode);
-        var thirdPage = await thirdResponse.Content.ReadFromJsonAsync<PagedResponse<MovieSummaryResponse>>(
-            ct);
+        var thirdPage = await thirdResponse.Content.ReadFromJsonAsync<PagedResponse<MovieSummaryResponse>>(ct);
 
         Assert.NotNull(thirdPage);
         Assert.Equal([exMachina.Id], thirdPage.Items.Select(m => m.Id));
