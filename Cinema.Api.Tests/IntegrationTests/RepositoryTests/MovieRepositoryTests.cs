@@ -1,4 +1,5 @@
-﻿using Cinema.Api.Models;
+﻿using Cinema.Api.DTOs;
+using Cinema.Api.Models;
 using Cinema.Api.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -519,6 +520,437 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
 
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => repository.SyncNowPlaying(new HashSet<int> { movie.TmdbId }, cancelledCt));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldReturn3MoviesInCorrectOrder_When3MoviesAreAskedFor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var dune = TestData.NewMovie(
+            title: "Dune",
+            posterPath: "/dune.jpg",
+            releaseDateUk: new DateOnly(2021, 10, 21),
+            tmdbVoteAverage: 7.8M,
+            tmdbVoteCount: 11200,
+            isNowPlayingUk: true);
+        var alien = TestData.NewMovie(
+            title: "Alien",
+            posterPath: "/alien.jpg",
+            releaseDateUk: new DateOnly(1979, 9, 6),
+            tmdbVoteAverage: 8.2M,
+            tmdbVoteCount: 14500,
+            isNowPlayingUk: false);
+        var interstellar = TestData.NewMovie(
+            title: "Interstellar",
+            posterPath: "/interstellar.jpg",
+            releaseDateUk: new DateOnly(2014, 11, 7),
+            tmdbVoteAverage: 8.4M,
+            tmdbVoteCount: 35000,
+            isNowPlayingUk: false);
+        var batman = TestData.NewMovie(
+            title: "Batman",
+            posterPath: null,
+            releaseDateUk: null,
+            tmdbVoteAverage: null,
+            tmdbVoteCount: null,
+            isNowPlayingUk: false);
+        await isolatedDb.Seed(movies: [dune, interstellar, batman, alien]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovies(3, null, null, ct);
+
+        Assert.Collection(result,
+            first =>
+            {
+                Assert.Equal(alien.Id, first.Id);
+                Assert.Equal(alien.Title, first.Title);
+                Assert.Equal(alien.PosterPath, first.PosterPath);
+                Assert.Equal(alien.ReleaseDateUk, first.ReleaseDateUk);
+                Assert.Equal(alien.TmdbVoteAverage, first.TmdbVoteAverage);
+                Assert.Equal(alien.TmdbVoteCount, first.TmdbVoteCount);
+                Assert.Equal(alien.IsNowPlayingUk, first.IsNowPlayingUk);
+            },
+            second =>
+            {
+                Assert.Equal(batman.Id, second.Id);
+                Assert.Equal(batman.Title, second.Title);
+                Assert.Null(second.PosterPath);
+                Assert.Null(second.ReleaseDateUk);
+                Assert.Null(second.TmdbVoteAverage);
+                Assert.Null(second.TmdbVoteCount);
+                Assert.False(second.IsNowPlayingUk);
+            },
+            third =>
+            {
+                Assert.Equal(dune.Id, third.Id);
+                Assert.Equal(dune.Title, third.Title);
+                Assert.Equal(dune.PosterPath, third.PosterPath);
+                Assert.Equal(dune.ReleaseDateUk, third.ReleaseDateUk);
+                Assert.Equal(dune.TmdbVoteAverage, third.TmdbVoteAverage);
+                Assert.Equal(dune.TmdbVoteCount, third.TmdbVoteCount);
+                Assert.Equal(dune.IsNowPlayingUk, third.IsNowPlayingUk);
+            });
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldReturnNoMovies_WhenLimitIs0()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var movie1 = TestData.NewMovie("Alien");
+        var movie2 = TestData.NewMovie("Batman");
+        await isolatedDb.Seed(movies: [movie1, movie2]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovies(0, null, null, ct);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldReturnNoMovies_WhenNoMoviesExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovies(10, null, null, ct);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldTieBreakOnReleaseDate_WhenTitleIsIdentical()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var older = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(1984, 12, 14));
+        var newer = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(2021, 10, 21));
+        var undated = TestData.NewMovie("Dune", releaseDateUk: null);
+        await isolatedDb.Seed(movies: [undated, older, newer]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovies(3, null, null, ct);
+
+        Assert.Equal([newer.Id, older.Id, undated.Id], result.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldTieBreakOnId_WhenTitleAndReleaseDateAreIdentical()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var releaseDate = new DateOnly(2021, 10, 21);
+        var movie1 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            releaseDateUk: releaseDate);
+        var movie2 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000002"),
+            releaseDateUk: releaseDate);
+        var movie3 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000003"),
+            releaseDateUk: releaseDate);
+        await isolatedDb.Seed(movies: [movie1, movie3, movie2]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovies(3, null, null, ct);
+
+        Assert.Equal([movie3.Id, movie2.Id, movie1.Id], result.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldReturnNextPage_WhenCursorIsGiven()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var alien = TestData.NewMovie("Alien", releaseDateUk: new DateOnly(1979, 9, 6));
+        var batman = TestData.NewMovie("Batman", releaseDateUk: new DateOnly(1989, 8, 11));
+        var casablanca = TestData.NewMovie("Casablanca", releaseDateUk: new DateOnly(1943, 1, 14));
+        var dune = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(2021, 10, 21));
+        var exMachina = TestData.NewMovie("Ex Machina", releaseDateUk: new DateOnly(2015, 1, 21));
+        await isolatedDb.Seed(movies: [dune, alien, exMachina, batman, casablanca]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var firstPage = await repository.GetMovies(2, null, null, ct);
+        var last = firstPage.Last();
+        var secondPage = await repository.GetMovies(
+            2,
+            new MovieCursor(last.Title, last.ReleaseDateUk, last.Id),
+            null,
+            ct);
+
+        Assert.Equal([alien.Id, batman.Id], firstPage.Select(m => m.Id));
+        Assert.Equal([casablanca.Id, dune.Id], secondPage.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldNotSkipPageBoundaries_WhenTitleIsIdentical()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var newest = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(2024, 3, 1));
+        var middle = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(2021, 10, 21));
+        var oldest = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(1984, 12, 14));
+        var nextTitle = TestData.NewMovie("E.T.", releaseDateUk: new DateOnly(1982, 12, 9));
+        await isolatedDb.Seed(movies: [oldest, nextTitle, newest, middle]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var firstPage = await repository.GetMovies(2, null, null, ct);
+        var last = firstPage.Last();
+        var secondPage = await repository.GetMovies(
+            2,
+            new MovieCursor(last.Title, last.ReleaseDateUk, last.Id),
+            null,
+            ct);
+
+        Assert.Equal([newest.Id, middle.Id], firstPage.Select(m => m.Id));
+        Assert.Equal([oldest.Id, nextTitle.Id], secondPage.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldNotSkipPageBoundaries_WhenTitleAndReleaseDateAreIdentical()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var releaseDate = new DateOnly(2021, 10, 21);
+        var movie1 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            releaseDateUk: releaseDate);
+        var movie2 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000002"),
+            releaseDateUk: releaseDate);
+        var movie3 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000003"),
+            releaseDateUk: releaseDate);
+        var nextTitle = TestData.NewMovie("E.T.", releaseDateUk: new DateOnly(1982, 12, 9));
+        await isolatedDb.Seed(movies: [movie1, nextTitle, movie3, movie2]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var firstPage = await repository.GetMovies(2, null, null, ct);
+        var last = firstPage.Last();
+        var secondPage = await repository.GetMovies(
+            2,
+            new MovieCursor(last.Title, last.ReleaseDateUk, last.Id),
+            null,
+            ct);
+
+        Assert.Equal([movie3.Id, movie2.Id], firstPage.Select(m => m.Id));
+        Assert.Equal([movie1.Id, nextTitle.Id], secondPage.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldNotSkipPageBoundaries_WhenPageBoundaryTransitionsFromDatedToNullReleaseDate()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var newer = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(2024, 3, 1));
+        var older = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(2021, 10, 21));
+        var undated = TestData.NewMovie("Dune", releaseDateUk: null);
+        var nextTitle = TestData.NewMovie("E.T.", releaseDateUk: new DateOnly(1982, 12, 9));
+        await isolatedDb.Seed(movies: [undated, older, nextTitle, newer]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var firstPage = await repository.GetMovies(2, null, null, ct);
+        var last = firstPage.Last();
+        var secondPage = await repository.GetMovies(
+            2,
+            new MovieCursor(last.Title, last.ReleaseDateUk, last.Id),
+            null,
+            ct);
+
+        Assert.Equal([newer.Id, older.Id], firstPage.Select(m => m.Id));
+        Assert.Equal([undated.Id, nextTitle.Id], secondPage.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldNotSkipPageBoundaries_WhenPageBoundaryHasSameTitleAndNullReleaseDate()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var dated = TestData.NewMovie("Dune", releaseDateUk: new DateOnly(2021, 10, 21));
+        var undated1 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            releaseDateUk: null);
+        var undated2 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000002"),
+            releaseDateUk: null);
+        var undated3 = TestData.NewMovie(
+            "Dune",
+            id: Guid.Parse("00000000-0000-0000-0000-000000000003"),
+            releaseDateUk: null);
+        var nextTitle = TestData.NewMovie("E.T.", releaseDateUk: new DateOnly(1982, 12, 9));
+        await isolatedDb.Seed(movies: [undated1, nextTitle, undated3, dated, undated2]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var firstPage = await repository.GetMovies(2, null, null, ct);
+        var last = firstPage.Last();
+        var secondPage = await repository.GetMovies(
+            3,
+            new MovieCursor(last.Title, last.ReleaseDateUk, last.Id),
+            null,
+            ct);
+
+        Assert.Equal([dated.Id, undated3.Id], firstPage.Select(m => m.Id));
+        Assert.Equal([undated2.Id, undated1.Id, nextTitle.Id], secondPage.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldReturnEmpty_WhenCursorIsAtLastMovie()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var alien = TestData.NewMovie("Alien", releaseDateUk: new DateOnly(1979, 9, 6));
+        var batman = TestData.NewMovie("Batman", releaseDateUk: new DateOnly(1989, 8, 11));
+        await isolatedDb.Seed(movies: [batman, alien]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var firstPage = await repository.GetMovies(2, null, null, ct);
+        var last = firstPage.Last();
+        var secondPage = await repository.GetMovies(
+            2,
+            new MovieCursor(last.Title, last.ReleaseDateUk, last.Id),
+            null,
+            ct);
+
+        Assert.Empty(secondPage);
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldFindMoviesFittingSearchTerm_WhenSearchIsNotNull()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var afterDark = TestData.NewMovie("After dark");
+        var darkWaters = TestData.NewMovie("Dark Waters");
+        var dune = TestData.NewMovie("Dune");
+        var theDarkKnight = TestData.NewMovie("The Dark Knight");
+        await isolatedDb.Seed(movies: [theDarkKnight, dune, darkWaters, afterDark]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovies(10, null, "dArK", ct);
+
+        Assert.Equal([afterDark.Id, darkWaters.Id, theDarkKnight.Id], result.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldReturnEmpty_WhenSearchIsNotNullAndNoMoviesMatchSearchTerm()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var alien = TestData.NewMovie("Alien");
+        var batman = TestData.NewMovie("Batman");
+        await isolatedDb.Seed(movies: [alien, batman]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovies(10, null, "Zebra", ct);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldTreatWildcardCharactersLiterally_WhenSearchContainsLikeMetacharacters()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var percentMatch = TestData.NewMovie("100% Wolf");
+        var percentFalsePositive = TestData.NewMovie("1000 Ways");
+        var underscoreMatch = TestData.NewMovie("Spider_Man");
+        var underscoreFalsePositive = TestData.NewMovie("SpiderXMan");
+        var backslashMatch = TestData.NewMovie(@"AC\DC Live");
+        var backslashFalsePositive = TestData.NewMovie("ACDC Live");
+        await isolatedDb.Seed(movies:
+        [
+            percentMatch,
+            percentFalsePositive,
+            underscoreMatch,
+            underscoreFalsePositive,
+            backslashMatch,
+            backslashFalsePositive
+        ]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var percentResult = await repository.GetMovies(10, null, "100%", ct);
+        var underscoreResult = await repository.GetMovies(10, null, "Spider_Man", ct);
+        var backslashResult = await repository.GetMovies(10, null, @"AC\DC", ct);
+
+        Assert.Equal(percentMatch.Id, Assert.Single(percentResult).Id);
+        Assert.Equal(underscoreMatch.Id, Assert.Single(underscoreResult).Id);
+        Assert.Equal(backslashMatch.Id, Assert.Single(backslashResult).Id);
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldPaginateMatchingMovies_WhenCursorAndSearchAreBothGiven()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolatedDb = await fixture.CreateIsolatedDatabase(ct);
+        var alphaStar = TestData.NewMovie("Alpha Star", releaseDateUk: new DateOnly(2020, 1, 1));
+        var betaMovie = TestData.NewMovie("Beta Movie", releaseDateUk: new DateOnly(2021, 1, 1));
+        var charlieStar = TestData.NewMovie("Charlie Star", releaseDateUk: new DateOnly(2022, 1, 1));
+        var deltaMovie = TestData.NewMovie("Delta Movie", releaseDateUk: new DateOnly(2023, 1, 1));
+        var echoStar = TestData.NewMovie("Echo Star", releaseDateUk: new DateOnly(2024, 1, 1));
+        await isolatedDb.Seed(movies: [echoStar, betaMovie, alphaStar, deltaMovie, charlieStar]);
+
+        await using var db = isolatedDb.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var firstPage = await repository.GetMovies(2, null, "star", ct);
+        var last = firstPage.Last();
+        var secondPage = await repository.GetMovies(
+            2,
+            new MovieCursor(last.Title, last.ReleaseDateUk, last.Id),
+            "star",
+            ct);
+
+        Assert.Equal([alphaStar.Id, charlieStar.Id], firstPage.Select(m => m.Id));
+        Assert.Equal([echoStar.Id], secondPage.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task GetMovies_ShouldThrowOperationCanceledException_WhenTokenIsCancelled()
+    {
+        var ct = new CancellationToken(canceled: true);
+        await using var db = fixture.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => repository.GetMovies(10, null, null, ct));
     }
 
     private static void AssertSummaryFieldsEqual(Movie expected, Movie actual, bool checkReleaseDate = true)
