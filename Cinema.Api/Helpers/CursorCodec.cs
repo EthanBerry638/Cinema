@@ -2,7 +2,6 @@ using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Cinema.Api.DTOs;
-using Cinema.Api.Models;
 
 namespace Cinema.Api.Helpers;
 
