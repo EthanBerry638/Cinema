@@ -219,6 +219,109 @@ public sealed class MovieControllerTests(PostgresFixture fixture, CinemaApiFacto
         Assert.Contains(nameof(MoviesRequest.Search), problem.Errors.Keys);
     }
 
+    [Fact]
+    public async Task GetMovie_ShouldReturn200WithMovie_WhenMovieExists()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var movie = TestData.NewMovie(
+            title: "Dune: Part Two",
+            posterPath: "/dune2.jpg",
+            overview: "Paul Atreides unites with the Fremen.",
+            releaseDateUk: new DateOnly(2024, 3, 1),
+            runtimeMinutes: 166,
+            tmdbVoteAverage: 8.2M,
+            tmdbVoteCount: 5400,
+            isNowPlayingUk: true);
+        var otherMovie = TestData.NewMovie("Alien", posterPath: "/alien.jpg");
+        await fixture.Seed(movies: [movie, otherMovie]);
+        var posterBaseUrl = factory.Services.GetRequiredService<IOptions<TmdbSettings>>().Value.PosterBaseUrl;
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"{MoviesUrl}/{movie.Id}", ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<MovieDetailsResponse>(ct);
+
+        Assert.Equal(
+            new MovieDetailsResponse(
+                movie.Id,
+                movie.Title,
+                movie.Overview,
+                $"{posterBaseUrl}{movie.PosterPath}",
+                movie.ReleaseDateUk,
+                movie.RuntimeMinutes,
+                movie.TmdbVoteAverage,
+                movie.TmdbVoteCount,
+                movie.IsNowPlayingUk),
+            result);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturn200WithNullOptionalFields_WhenOptionalFieldsAreNull()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var movie = TestData.NewMovie(
+            title: "Untitled Sci-Fi",
+            posterPath: null,
+            overview: null,
+            releaseDateUk: null,
+            runtimeMinutes: null,
+            tmdbVoteAverage: null,
+            tmdbVoteCount: null,
+            isNowPlayingUk: false);
+        await fixture.Seed(movies: [movie]);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"{MoviesUrl}/{movie.Id}", ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<MovieDetailsResponse>(ct);
+
+        Assert.Equal(
+            new MovieDetailsResponse(
+                movie.Id,
+                movie.Title,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false),
+            result);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturn404_WhenMovieDoesNotExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"{MoviesUrl}/{Guid.NewGuid()}", ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturn400ValidationProblem_WhenIdIsNotAGuid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"{MoviesUrl}/not-a-guid", ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(ct);
+
+        Assert.NotNull(problem);
+        Assert.Equal(400, problem.Status);
+        Assert.Contains("movieId", problem.Errors.Keys);
+    }
+
     private WebApplicationFactory<Program> CreateIsolatedFactory(IsolatedPostgresDatabase isolatedDb) =>
         factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
