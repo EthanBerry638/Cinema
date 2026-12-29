@@ -27,7 +27,7 @@ public sealed class MovieService(IMovieRepository movieRepository, IOptions<Tmdb
 
         var items = movies
             .Take(limit)
-            .Select(ToResponse)
+            .Select(ToSummaryResponse)
             .ToList();
 
         if (!hasMore) return new PagedResponse<MovieSummaryResponse>(items, false, null);
@@ -37,12 +37,31 @@ public sealed class MovieService(IMovieRepository movieRepository, IOptions<Tmdb
         return new PagedResponse<MovieSummaryResponse>(items, true, nextCursor);
     }
 
-    private MovieSummaryResponse ToResponse(MovieSummary movie) =>
+    public async Task<MovieDetailsResponse?> GetMovie(Guid movieId, CancellationToken ct)
+    {
+        var movie = await _movieRepository.GetMovie(movieId, ct);
+
+        return movie is not null ? ToDetailsResponse(movie) : null;
+    }
+
+    private MovieSummaryResponse ToSummaryResponse(MovieSummary movie) =>
         new(
             movie.Id,
             movie.Title,
             PosterUrlBuilder.Build(_posterBaseUrl, movie.PosterPath),
             movie.ReleaseDateUk,
+            movie.TmdbVoteAverage,
+            movie.TmdbVoteCount,
+            movie.IsNowPlayingUk);
+
+    private MovieDetailsResponse ToDetailsResponse(MovieDetails movie) =>
+        new(
+            movie.Id,
+            movie.Title,
+            movie.Overview,
+            PosterUrlBuilder.Build(_posterBaseUrl, movie.PosterPath),
+            movie.ReleaseDateUk,
+            movie.RuntimeMinutes,
             movie.TmdbVoteAverage,
             movie.TmdbVoteCount,
             movie.IsNowPlayingUk);
