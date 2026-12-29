@@ -100,6 +100,26 @@ public static class TestData
             tmdbVoteCount,
             isNowPlayingUk);
 
+    public static MovieDetails NewMovieDetails(
+        string title = "Test Movie",
+        string? overview = "Test overview",
+        string? posterPath = "/poster.jpg",
+        DateOnly? releaseDateUk = null,
+        int? runtimeMinutes = 120,
+        decimal? tmdbVoteAverage = 7.5M,
+        int? tmdbVoteCount = 100,
+        bool isNowPlayingUk = false,
+        Guid? id = null) => new(
+            id ?? Guid.NewGuid(),
+            title,
+            overview,
+            posterPath,
+            releaseDateUk,
+            runtimeMinutes,
+            tmdbVoteAverage,
+            tmdbVoteCount,
+            isNowPlayingUk);
+
     public static CreateTripRequest NewCreateTripRequest(
         Guid? movieId = null,
         string cinemaName = "Odeon Leicester Square",
