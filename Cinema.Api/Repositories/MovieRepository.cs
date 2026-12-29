@@ -129,4 +129,21 @@ public sealed class MovieRepository(CinemaDbContext db) : IMovieRepository
                 m.IsNowPlayingUk))
             .ToListAsync(cancellationToken: ct);
     }
+
+    public async Task<MovieDetails?> GetMovie(Guid movieId, CancellationToken ct)
+    {
+        return await _db.Movies
+            .Where(m => m.Id == movieId)
+            .Select(m => new MovieDetails(
+                m.Id,
+                m.Title,
+                m.Overview,
+                m.PosterPath,
+                m.ReleaseDateUk,
+                m.RuntimeMinutes,
+                m.TmdbVoteAverage,
+                m.TmdbVoteCount,
+                m.IsNowPlayingUk))
+            .FirstOrDefaultAsync(ct);
+    }
 }

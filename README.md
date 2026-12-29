@@ -22,6 +22,7 @@ A personal cinema-tracking application built with .NET 10, PostgreSQL, and Blazo
   - `DELETE /api/trips/{tripId}` — Delete a trip owned by the authenticated user.
 - **Movies**:
   - `GET /api/movies` — Public keyset cursor-paginated movie catalog ordered by title (with UK release date and ID tie-breakers) with optional case-insensitive title search.
+  - `GET /api/movies/{movieId}` — Public endpoint returning full details for a single movie.
 - **TMDB Now-Playing Sync**:
   - Background worker (`NowPlayingSyncWorker`) that periodically fetches UK (`region=GB`) now-playing movies from the TMDB v3 API.
   - Batched PostgreSQL `UNNEST` + `ON CONFLICT` upsert preserving hydrated fields (`RuntimeMinutes`, `LastSyncedAt`, and `ReleaseDateUk` once synced) and skipping unchanged rows.
@@ -118,7 +119,7 @@ dotnet test
 
 ## Known Limitations & Roadmap
 
-- **In-progress domain features**: Database schema is migrated for `Movies`, `Trips`, `Reviews`, and `WatchlistItems`, with trips CRUD, movie catalog browsing/search, and UK now-playing TMDB sync implemented; movie details, upcoming/detail TMDB sync, reviews, and watchlist API endpoints are still to be built.
+- **In-progress domain features**: Database schema is migrated for `Movies`, `Trips`, `Reviews`, and `WatchlistItems`, with trips CRUD, movie catalog browsing/search and details, and UK now-playing TMDB sync implemented; upcoming/detail TMDB sync, reviews, and watchlist API endpoints are still to be built.
 - **In-progress Blazor UI**: Login and registration pages are implemented; navigation, trips, movies, watchlist, and review pages are still to be built.
 - **Docker Compose**: Only `Cinema.Api` and PostgreSQL are containerized in `compose.yaml` (`Cinema.Web` currently runs via `dotnet run`).
 - **Anonymous rate limiting**: Unauthenticated requests are not rate limited yet ([#2](https://github.com/EthanBerry638/Cinema/issues/2)).

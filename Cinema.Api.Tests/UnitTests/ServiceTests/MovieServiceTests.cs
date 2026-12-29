@@ -194,4 +194,100 @@ public sealed class MovieServiceTests
         Assert.Null(result.NextCursor);
         _mockRepo.Verify(m => m.GetMovies(limit + 1, null, null, ct), Times.Once);
     }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturnMovieWithFullPosterUrl_WhenRepoReturnsMovie()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var movie = TestData.NewMovieDetails(
+            title: "Dune: Part Two",
+            overview: "Paul Atreides unites with the Fremen.",
+            posterPath: "/1E5baAaEse26fej7uHcjOgEE2t2.jpg",
+            releaseDateUk: new DateOnly(2024, 3, 1),
+            runtimeMinutes: 166,
+            tmdbVoteAverage: 8.2M,
+            tmdbVoteCount: 5400,
+            isNowPlayingUk: true);
+        _mockRepo.Setup(m => m.GetMovie(movie.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(movie);
+        var expected = new MovieDetailsResponse(
+            movie.Id,
+            movie.Title,
+            movie.Overview,
+            $"{PosterBaseUrl}{movie.PosterPath}",
+            movie.ReleaseDateUk,
+            movie.RuntimeMinutes,
+            movie.TmdbVoteAverage,
+            movie.TmdbVoteCount,
+            movie.IsNowPlayingUk);
+
+        var result = await _movieService.GetMovie(movie.Id, ct);
+
+        Assert.Equal(expected, result);
+        _mockRepo.Verify(m => m.GetMovie(movie.Id, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturnNullPosterUrl_WhenPosterPathIsNull()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var movie = TestData.NewMovieDetails(
+            title: "Untitled Sci-Fi",
+            overview: null,
+            posterPath: null,
+            releaseDateUk: null,
+            runtimeMinutes: null,
+            tmdbVoteAverage: null,
+            tmdbVoteCount: null,
+            isNowPlayingUk: false);
+        _mockRepo.Setup(m => m.GetMovie(movie.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(movie);
+        var expected = new MovieDetailsResponse(
+            movie.Id,
+            movie.Title,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false);
+
+        var result = await _movieService.GetMovie(movie.Id, ct);
+
+        Assert.Equal(expected, result);
+        _mockRepo.Verify(m => m.GetMovie(movie.Id, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturnNull_WhenRepoReturnsNull()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var movieId = Guid.NewGuid();
+        _mockRepo.Setup(m => m.GetMovie(movieId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((MovieDetails?)null);
+
+        var result = await _movieService.GetMovie(movieId, ct);
+
+        Assert.Null(result);
+        _mockRepo.Verify(m => m.GetMovie(movieId, ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldThrowOperationCanceledException_WhenRepoThrowsOperationCanceledException()
+    {
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        var movieId = Guid.NewGuid();
+        _mockRepo.Setup(m => m.GetMovie(movieId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException(ct));
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => _movieService.GetMovie(movieId, ct));
+
+        _mockRepo.Verify(m => m.GetMovie(movieId, ct), Times.Once);
+    }
 }

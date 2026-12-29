@@ -21,4 +21,15 @@ public sealed class MovieController(MovieService movieService) : ControllerBase
 
         return Ok(movies);
     }
+
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [HttpGet("{movieId}")]
+    public async Task<ActionResult<MovieDetailsResponse>> GetMovie(Guid movieId, CancellationToken ct = default)
+    {
+        var movie = await _movieService.GetMovie(movieId, ct);
+
+        return movie is not null ? Ok(movie) : NotFound();
+    }
 }

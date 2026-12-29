@@ -953,6 +953,81 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
             () => repository.GetMovies(10, null, null, ct));
     }
 
+    [Fact]
+    public async Task GetMovie_ShouldReturnMovie_WhenMovieExists()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var target = TestData.NewMovie(
+            title: "Dune: Part Two",
+            posterPath: "/dune2.jpg",
+            overview: "Paul Atreides unites with the Fremen.",
+            releaseDateUk: new DateOnly(2024, 3, 1),
+            runtimeMinutes: 166,
+            tmdbVoteAverage: 8.2M,
+            tmdbVoteCount: 5400,
+            isNowPlayingUk: true);
+        var other = TestData.NewMovie("Alien", posterPath: "/alien.jpg");
+        await fixture.Seed(movies: [target, other]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovie(target.Id, ct);
+
+        Assert.NotNull(result);
+        AssertDetailsEqual(target, result);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturnMovieWithNullOptionalFields_WhenOptionalFieldsAreNull()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var movie = TestData.NewMovie(
+            title: "Untitled Sci-Fi",
+            posterPath: null,
+            overview: null,
+            releaseDateUk: null,
+            runtimeMinutes: null,
+            tmdbVoteAverage: null,
+            tmdbVoteCount: null,
+            isNowPlayingUk: false);
+        await fixture.Seed(movies: [movie]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovie(movie.Id, ct);
+
+        Assert.NotNull(result);
+        AssertDetailsEqual(movie, result);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldReturnNull_WhenMovieDoesNotExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var existing = TestData.NewMovie("Dune");
+        await fixture.Seed(movies: [existing]);
+
+        await using var db = fixture.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        var result = await repository.GetMovie(Guid.NewGuid(), ct);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetMovie_ShouldThrowOperationCanceledException_WhenTokenIsCancelled()
+    {
+        var ct = new CancellationToken(canceled: true);
+        await using var db = fixture.CreateDbContext();
+        var repository = new MovieRepository(db);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => repository.GetMovie(Guid.NewGuid(), ct));
+    }
+
     private static void AssertSummaryFieldsEqual(Movie expected, Movie actual, bool checkReleaseDate = true)
     {
         Assert.Equal(expected.TmdbId, actual.TmdbId);
@@ -965,5 +1040,18 @@ public sealed class MovieRepositoryTests(PostgresFixture fixture)
 
         if (checkReleaseDate)
             Assert.Equal(expected.ReleaseDateUk, actual.ReleaseDateUk);
+    }
+
+    private static void AssertDetailsEqual(Movie expected, MovieDetails actual)
+    {
+        Assert.Equal(expected.Id, actual.Id);
+        Assert.Equal(expected.Title, actual.Title);
+        Assert.Equal(expected.Overview, actual.Overview);
+        Assert.Equal(expected.PosterPath, actual.PosterPath);
+        Assert.Equal(expected.ReleaseDateUk, actual.ReleaseDateUk);
+        Assert.Equal(expected.RuntimeMinutes, actual.RuntimeMinutes);
+        Assert.Equal(expected.TmdbVoteAverage, actual.TmdbVoteAverage);
+        Assert.Equal(expected.TmdbVoteCount, actual.TmdbVoteCount);
+        Assert.Equal(expected.IsNowPlayingUk, actual.IsNowPlayingUk);
     }
 }
