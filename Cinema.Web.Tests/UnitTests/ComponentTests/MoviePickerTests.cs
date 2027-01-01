@@ -64,9 +64,10 @@ public sealed class MoviePickerTests : BunitContext
         var cut = Render<MoviePicker>(p => p.Add(c => c.SearchDebounceMs, 50));
 
         var searchInput = cut.Find("input[type='search']");
-        await searchInput.InputAsync("O");
-        await searchInput.InputAsync("Op");
-        await searchInput.InputAsync("Oppenheimer");
+        var first = searchInput.InputAsync("O");
+        var second = searchInput.InputAsync("Op");
+        var third = searchInput.InputAsync("Oppenheimer");
+        await Task.WhenAll(first, second, third);
 
         await cut.WaitForAssertionAsync(() =>
         {
