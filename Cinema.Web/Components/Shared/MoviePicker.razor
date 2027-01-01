@@ -84,7 +84,7 @@
         if (!firstRender) return;
 
         _dotNetRef = DotNetObjectReference.Create(this);
-        _jsModule = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./Components/Shared/MoviePicker.razor.js");
+        _jsModule = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/infiniteScroll.js");
         _observer = await _jsModule.InvokeAsync<IJSObjectReference>("observe", _listElement, _sentinelElement, _dotNetRef);
     }
 
