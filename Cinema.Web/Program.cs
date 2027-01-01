@@ -1,6 +1,7 @@
 using Cinema.Web.Components;
 using Cinema.Web.Services;
 using Cinema.Web.Settings;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -15,6 +16,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IAuthSessionStorage, ProtectedAuthSessionStorage>();
 builder.Services.AddScoped<TokenStore>();
 builder.Services.AddAuthorizationCore();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, BlazorAuthorizationMiddlewareResultHandler>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, CinemaAuthenticationStateProvider>();
 
