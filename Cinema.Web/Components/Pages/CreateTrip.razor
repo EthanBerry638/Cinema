@@ -1,0 +1,21 @@
+@using Cinema.Web.Services
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@implements IDisposable
+@inject TripService TripService
+@inject MovieService MovieService
+@inject TimeProvider TimeProvider
+@inject NavigationManager NavigationManager
+@page "/trips/new"
+
+<PageTitle>Log Trip</PageTitle>
+
+@code {
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public Guid? MovieId { get; set; }
+
+    public void Dispose()
+    {
+    }
+}
