@@ -95,7 +95,7 @@ EF Core migrations run automatically on startup in Development. Once running, in
 
 2. Configure `ConnectionStrings:Cinema` and `Tmdb:ReadAccessToken` for `Cinema.Api` (using `dotnet user-secrets` or `Cinema.Api/appsettings.Development.json`). You can also set `TmdbSync:Enabled` to `false` if you want to disable background syncing locally.
 
-3. Run the API (HTTPS profile listens on `https://localhost:7148`, which matches `Cinema.Web`'s default `CinemaApi:BaseUrl`):
+3. Run the API (HTTPS profile listens on `https://localhost:7148`):
 
    ```bash
    dotnet run --project Cinema.Api --launch-profile https
@@ -107,7 +107,7 @@ EF Core migrations run automatically on startup in Development. Once running, in
    dotnet run --project Cinema.Web --launch-profile https
    ```
 
-   If you run `Cinema.Api` via Docker Compose (`https://localhost:8081`), override `CinemaApi:BaseUrl` in `Cinema.Web` to match.
+   `Cinema.Web`'s default `CinemaApi:BaseUrl` targets the Docker Compose API (`https://localhost:8081`); override it to `https://localhost:7148` when running `Cinema.Api` directly with `dotnet run`.
 
 ## Running Tests
 
