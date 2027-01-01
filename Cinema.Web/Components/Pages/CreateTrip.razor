@@ -1,3 +1,7 @@
+@using System.Net
+@using Cinema.Web.Components.Shared
+@using Cinema.Web.DTOs
+@using Cinema.Web.Models
 @using Cinema.Web.Services
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize]
@@ -10,12 +14,205 @@
 
 <PageTitle>Log Trip</PageTitle>
 
+<section class="create-trip-page">
+    <div class="card">
+        <h1>@Heading</h1>
+
+        @if (_movieLoadError is not null)
+        {
+            <p class="alert alert-danger" role="alert">@_movieLoadError</p>
+        }
+        else
+        {
+            <EditForm class="form-stack" Model="_tripFormModel" OnValidSubmit="HandleSubmit" novalidate>
+                <DataAnnotationsValidator />
+
+                @if (_lockedMovie is not null)
+                {
+                    <div class="locked-movie">
+                        @if (!string.IsNullOrWhiteSpace(_lockedMovie.PosterUrl))
+                        {
+                            <img class="locked-movie-poster" src="@_lockedMovie.PosterUrl" alt="@_lockedMovie.Title" />
+                        }
+                        <div class="locked-movie-info">
+                            <h2>@_lockedMovie.Title</h2>
+                            @if (!string.IsNullOrWhiteSpace(_lockedMovie.Overview))
+                            {
+                                <p class="locked-movie-overview">@_lockedMovie.Overview</p>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="picker-field">
+                        <span class="field-label">Movie</span>
+                        <MoviePicker SelectedMovieId="_tripFormModel.MovieId" OnMovieSelected="HandleMovieSelected" />
+                        <ValidationMessage For="() => _tripFormModel.MovieId" />
+                    </div>
+                }
+
+                <div class="form-grid">
+                    <label class="field">
+                        Cinema
+                        <InputText type="text" placeholder="e.g. BFI IMAX Waterloo" @bind-Value="_tripFormModel.CinemaName" />
+                        <ValidationMessage For="() => _tripFormModel.CinemaName" />
+                    </label>
+
+                    <label class="field">
+                        Format
+                        <InputSelect @bind-Value="_tripFormModel.Format">
+                            @foreach (var format in Enum.GetValues<Format>())
+                            {
+                                <option value="@format">@format</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => _tripFormModel.Format" />
+                    </label>
+
+                    <label class="field">
+                        Watched at
+                        <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="_tripFormModel.WatchedAt" />
+                        <ValidationMessage For="() => _tripFormModel.WatchedAt" />
+                    </label>
+
+                    <label class="field">
+                        Price paid (£, optional)
+                        <InputNumber placeholder="14.50" @bind-Value="_tripFormModel.PricePaid" />
+                        <ValidationMessage For="() => _tripFormModel.PricePaid" />
+                    </label>
+                </div>
+
+                <label class="field">
+                    Notes (optional)
+                    <InputTextArea rows="3" placeholder="Seat, sound, company, thoughts..." @bind-Value="_tripFormModel.Notes" />
+                    <ValidationMessage For="() => _tripFormModel.Notes" />
+                </label>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" type="submit" disabled="@_isProcessing">
+                        @(_isProcessing ? "Saving..." : "Save trip")
+                    </button>
+                </div>
+            </EditForm>
+
+            @if (_errorMessages.Count != 0)
+            {
+                <ul class="alert alert-danger" role="alert">
+                    @foreach (var errorMessage in _errorMessages)
+                    {
+                        <li>@errorMessage</li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+</section>
+
 @code {
     [Parameter]
     [SupplyParameterFromQuery]
     public Guid? MovieId { get; set; }
 
+    private TripFormModel _tripFormModel = new();
+    private MovieDetailsResponse? _lockedMovie;
+    private string? _selectedMovieTitle;
+    private List<string> _errorMessages = [];
+    private string? _movieLoadError;
+    private bool _isProcessing;
+
+    private readonly CancellationTokenSource _cts = new();
+
+    private string Heading => _selectedMovieTitle is not null
+        ? $"Create trip for {_selectedMovieTitle}"
+        : "Log a Cinema Trip";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tripFormModel.WatchedAt = TimeProvider.GetUtcNow().UtcDateTime;
+
+        if (MovieId is null) return;
+
+        try
+        {
+            var apiResponse = await MovieService.GetMovie(MovieId.Value, _cts.Token);
+
+            if (apiResponse is { IsSuccess: true, Data: not null })
+            {
+                _tripFormModel.MovieId = apiResponse.Data.Id;
+                _lockedMovie = apiResponse.Data;
+                _selectedMovieTitle = apiResponse.Data.Title;
+            }
+            else
+            {
+                if (apiResponse.StatusCode is HttpStatusCode.NotFound)
+                {
+                    _movieLoadError = "Movie not found.";
+                    return;
+                }
+
+                _movieLoadError = apiResponse.ErrorMessage ?? "Unable to fetch movie. Try again later.";
+            }
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (_isProcessing) return;
+
+        _isProcessing = true;
+        _errorMessages.Clear();
+
+        try
+        {
+            var notes = string.IsNullOrWhiteSpace(_tripFormModel.Notes) ? null : _tripFormModel.Notes.Trim();
+            DateTime? watchedAt = _tripFormModel.WatchedAt is { } dt
+                ? DateTime.SpecifyKind(dt, DateTimeKind.Utc)
+                : null;
+
+            var tripRequest = new CreateTripRequest(
+                _tripFormModel.MovieId!.Value, _tripFormModel.CinemaName.Trim(), _tripFormModel.Format,
+                watchedAt, _tripFormModel.PricePaid, notes);
+            var apiResponse = await TripService.CreateTrip(tripRequest, _cts.Token);
+
+            if (apiResponse is { IsSuccess: true, Data: not null })
+            {
+                NavigationManager.NavigateTo("/trips");
+            }
+            else
+            {
+                _errorMessages.AddRange(ExtractErrorMessages(apiResponse));
+            }
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+
+    private void HandleMovieSelected(MovieSummaryResponse movie)
+    {
+        _tripFormModel.MovieId = movie.Id;
+        _selectedMovieTitle = movie.Title;
+    }
+
+    private static IEnumerable<string> ExtractErrorMessages(ApiResult<TripSummaryResponse> result)
+    {
+        if (result.ValidationErrors is not { Count: > 0 })
+            return [result.ErrorMessage ?? "Something went wrong. Please try again."];
+
+        return result.ValidationErrors.SelectMany(kvp => kvp.Value);
+    }
+
     public void Dispose()
     {
+        _cts.Cancel();
+        _cts.Dispose();
     }
 }
