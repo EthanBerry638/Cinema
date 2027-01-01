@@ -1,0 +1,18 @@
+﻿@using Cinema.Web.Services
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject TripService TripService
+@inject IJSRuntime JsRuntime
+@page "/trips"
+
+<PageTitle>My Trips</PageTitle>
+
+<h1>My Trips</h1>
+
+@code {
+    [JSInvokable]
+    public Task LoadMore() => throw new NotImplementedException();
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
