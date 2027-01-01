@@ -36,6 +36,14 @@ public sealed class MovieService(HttpClient httpClient)
 
     public async Task<ApiResult<MovieDetailsResponse>> GetMovie(Guid movieId, CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        try
+        {
+            using var response = await _httpClient.GetAsync($"api/movies/{movieId}", ct);
+            return await ApiResponseReader.Read<MovieDetailsResponse>(response, ct);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult<MovieDetailsResponse>.Fail(ApiResponseReader.NetworkErrorMessage);
+        }
     }
 }
