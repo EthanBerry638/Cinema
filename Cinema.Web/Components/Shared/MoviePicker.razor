@@ -31,38 +31,6 @@
     [Parameter]
     public int SearchDebounceMs { get; set; } = 300;
 
-    [JSInvokable]
-    public async Task LoadMore()
-    {
-        if (!_hasMore || _isLoadingMore || _isSearching) return;
-
-        _isLoadingMore = true;
-        try
-        {
-            var apiResponse = await MovieService.GetMovies(
-                limit: DefaultPageSize, cursor: _nextCursor, search: _searchTerm, ct: _cts.Token);
-
-            if (apiResponse is { IsSuccess: true, Data: not null })
-            {
-                _movies.AddRange(apiResponse.Data.Items);
-                _nextCursor = apiResponse.Data.NextCursor;
-                _hasMore = apiResponse.Data.HasMore;
-            }
-            else
-            {
-                _errorMessage = apiResponse.ErrorMessage;
-            }
-            StateHasChanged();
-        }
-        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            _isLoadingMore = false;
-        }
-    }
-
     private const int DefaultPageSize = 20;
 
     private ElementReference _listElement;
@@ -78,8 +46,110 @@
     private bool _isSearching;
     private bool _isLoadingMore;
     private string? _errorMessage;
+
     private readonly CancellationTokenSource _cts = new();
     private CancellationTokenSource? _debounceCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var apiResult = await MovieService.GetMovies(limit: DefaultPageSize, ct: _cts.Token);
+
+            ApplyMovieResult(apiResult);
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        _dotNetRef = DotNetObjectReference.Create(this);
+        _jsModule = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./Components/Shared/MoviePicker.razor.js");
+        _observer = await _jsModule.InvokeAsync<IJSObjectReference>("observe", _listElement, _sentinelElement, _dotNetRef);
+    }
+
+    [JSInvokable]
+    public async Task LoadMore()
+    {
+        if (!_hasMore || _isLoadingMore || _isSearching) return;
+
+        _isLoadingMore = true;
+        try
+        {
+            var apiResponse = await MovieService.GetMovies(
+                limit: DefaultPageSize, cursor: _nextCursor, search: _searchTerm, ct: _cts.Token);
+
+            ApplyMovieResult(apiResponse);
+
+            StateHasChanged();
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            _isLoadingMore = false;
+        }
+    }
+
+    private async Task HandleSearchInput(ChangeEventArgs e)
+    {
+        _errorMessage = null;
+
+        _searchTerm = e.Value?.ToString() ?? string.Empty;
+        if (_debounceCts is not null)
+        {
+            await _debounceCts.CancelAsync();
+            _debounceCts.Dispose();
+        }
+
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        _debounceCts = cts;
+        var token = cts.Token;
+
+        try
+        {
+            await Task.Delay(SearchDebounceMs, token);
+
+            _movies.Clear();
+            _nextCursor = null;
+            _hasMore = false;
+            _isSearching = true;
+
+            var apiResponse = await MovieService.GetMovies(limit: DefaultPageSize, search: _searchTerm, cursor: _nextCursor, ct: token);
+            ApplyMovieResult(apiResponse, clearExisting: true);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _isSearching = false;
+        }
+    }
+
+    private void ApplyMovieResult(ApiResult<PagedResponse<MovieSummaryResponse>> result, bool clearExisting = false)
+    {
+        if (result is { IsSuccess: true, Data: not null })
+        {
+            _movies.AddRange(result.Data.Items);
+            _nextCursor = result.Data.NextCursor;
+            _hasMore = result.Data.HasMore;
+        }
+        else
+        {
+            _errorMessage = result.ErrorMessage;
+
+            if (!clearExisting) return;
+
+            _nextCursor = null;
+            _hasMore = false;
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -108,84 +178,5 @@
         }
 
         _dotNetRef?.Dispose();
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        try
-        {
-            var apiResult = await MovieService.GetMovies(limit: DefaultPageSize, ct: _cts.Token);
-
-            if (apiResult is { IsSuccess: true, Data: not null })
-            {
-                _movies.AddRange(apiResult.Data.Items);
-                _nextCursor = apiResult.Data.NextCursor;
-                _hasMore = apiResult.Data.HasMore;
-            }
-            else
-            {
-                _errorMessage = apiResult.ErrorMessage;
-            }
-        }
-        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
-        {
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-
-        _dotNetRef = DotNetObjectReference.Create(this);
-        _jsModule = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./Components/Shared/MoviePicker.razor.js");
-        _observer = await _jsModule.InvokeAsync<IJSObjectReference>("observe", _listElement, _sentinelElement, _dotNetRef);
-    }
-
-    private async Task HandleSearchInput(ChangeEventArgs e)
-    {
-        _errorMessage = null;
-
-        _searchTerm = e.Value?.ToString() ?? string.Empty;
-        if (_debounceCts is not null)
-        {
-            await _debounceCts.CancelAsync();
-            _debounceCts.Dispose();
-        }
-
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-        _debounceCts = cts;
-        var token = cts.Token;
-
-        try
-        {
-            await Task.Delay(SearchDebounceMs, token);
-
-            _movies.Clear();
-            _nextCursor = null;
-            _hasMore = false;
-            _isSearching = true;
-
-            var apiResponse = await MovieService.GetMovies(limit: DefaultPageSize, search: _searchTerm, cursor: _nextCursor, ct: token);
-
-            if (apiResponse is { IsSuccess: true, Data: not null })
-            {
-                _movies.AddRange(apiResponse.Data.Items);
-                _nextCursor = apiResponse.Data.NextCursor;
-                _hasMore = apiResponse.Data.HasMore;
-            }
-            else
-            {
-                _errorMessage = apiResponse.ErrorMessage;
-                _nextCursor = null;
-                _hasMore = false;
-            }
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (!token.IsCancellationRequested) _isSearching = false;
-        }
     }
 }
