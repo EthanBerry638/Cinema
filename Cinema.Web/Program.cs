@@ -36,6 +36,8 @@ builder.Services.AddScoped(sp =>
     return new TripService(client);
 });
 
+builder.Services.AddHttpClient<MovieService>(ConfigureApiClient);
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
