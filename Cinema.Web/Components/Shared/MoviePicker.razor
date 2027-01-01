@@ -1,0 +1,22 @@
+@using Cinema.Web.DTOs
+@using Cinema.Web.Services
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject MovieService MovieService
+@inject IJSRuntime JsRuntime
+
+@code {
+    [Parameter]
+    public Guid? SelectedMovieId { get; set; }
+
+    [Parameter]
+    public EventCallback<MovieSummaryResponse> OnMovieSelected { get; set; }
+
+    [Parameter]
+    public int SearchDebounceMs { get; set; } = 300;
+
+    [JSInvokable]
+    public Task LoadMore() => throw new NotImplementedException();
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
