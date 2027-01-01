@@ -51,6 +51,7 @@ public sealed class CreateTripTests : BunitContext
         var cut = Render<CreateTrip>();
 
         Assert.Equal($"/api/movies/{movieId}", movieHandler.LastRequest?.RequestUri?.PathAndQuery);
+        Assert.Equal("Create trip for Sinners", cut.Find("h1").TextContent);
         Assert.Contains("Sinners", cut.Markup);
         Assert.Empty(cut.FindAll("input[type='search']"));
 
@@ -59,6 +60,21 @@ public sealed class CreateTripTests : BunitContext
 
         Assert.NotNull(sentRequest);
         Assert.Equal(movieId, sentRequest.MovieId);
+    }
+
+    [Fact]
+    public async Task CreateTrip_ShouldUpdateHeadingWithMovieTitle_WhenMovieSelectedFromPicker()
+    {
+        RegisterDefaultMovieList(Guid.NewGuid(), "Dune: Part Two");
+        RegisterTripService((_, _) => throw new InvalidOperationException("CreateTrip should not be called."));
+        Navigation.NavigateTo("/trips/new");
+        var cut = Render<CreateTrip>();
+
+        Assert.Equal("Log a Cinema Trip", cut.Find("h1").TextContent);
+
+        await cut.Find("button[type='button']").ClickAsync();
+
+        Assert.Equal("Create trip for Dune: Part Two", cut.Find("h1").TextContent);
     }
 
     [Theory]
