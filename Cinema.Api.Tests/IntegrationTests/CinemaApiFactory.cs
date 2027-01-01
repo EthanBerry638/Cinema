@@ -20,6 +20,9 @@ public sealed class CinemaApiFactory(PostgresFixture fixture) : WebApplicationFa
     {
         builder.UseEnvironment("Testing");
 
+        builder.UseSetting("Tmdb:ReadAccessToken", "test");
+        builder.UseSetting("TmdbSync:Enabled", "false");
+
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<DbContextOptions<CinemaDbContext>>();

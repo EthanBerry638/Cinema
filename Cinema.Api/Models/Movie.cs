@@ -12,5 +12,6 @@ public sealed class Movie
     public decimal? TmdbVoteAverage { get; set; }
     public int? TmdbVoteCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime LastSyncedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastSyncedAt { get; set; }
+    public bool IsNowPlayingUk { get; set; }
 }
