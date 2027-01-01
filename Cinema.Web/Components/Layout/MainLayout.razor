@@ -1,9 +1,48 @@
+@using Cinema.Web.Services
 @inherits LayoutComponentBase
+@inject TokenStore TokenStore
+@inject NavigationManager Navigation
 
-@Body
+<div class="layout">
+    <header class="site-header">
+        <nav class="nav" aria-label="Main navigation">
+            <a class="brand" href="/">Cinema</a>
+            <div class="nav-actions">
+                <AuthorizeView>
+                    <Authorized>
+                        <button type="button" class="nav-link nav-button" @onclick="Logout">Log out</button>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="nav-link" href="/login">Log in</a>
+                        <a class="nav-cta" href="/register">Register</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </nav>
+    </header>
+
+    <main class="main-content">
+        @Body
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <img class="tmdb-logo" src="@Assets["tmdb-logo.svg"]" alt="TMDB" />
+            <p class="tmdb-notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        </div>
+    </footer>
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private async Task Logout()
+    {
+        await TokenStore.Clear();
+        Navigation.NavigateTo("/");
+    }
+}
